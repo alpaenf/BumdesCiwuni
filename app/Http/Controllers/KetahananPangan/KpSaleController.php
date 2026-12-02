@@ -181,10 +181,11 @@ class KpSaleController extends Controller
         $statusPembayaran = ($validated['jumlah_pembayaran'] >= $totalHarga && $validated['metode_pembayaran'] !== 'Hutang') ? 'Lunas' : 'Belum Lunas';
 
         $dateCode = Carbon::parse($validated['tanggal'])->format('ymd');
-        $randomSeq = str_pad(KpEggSale::where('tanggal', $validated['tanggal'])->count() + 1, 3, '0', STR_PAD_LEFT);
-        $nomorTransaksi = "STR-TLR-{$dateCode}-{$randomSeq}";
+        $prefix = "STR-TLR-{$dateCode}-";
 
-        DB::transaction(function () use ($validated, $ambilKandang, $ambilRekanan, $sumberStok, $totalKebutuhan, $totalHarga, $kembalian, $statusPembayaran, $nomorTransaksi) {
+        $nomorTransaksi = DB::transaction(function () use ($validated, $ambilKandang, $ambilRekanan, $sumberStok, $totalKebutuhan, $totalHarga, $kembalian, $statusPembayaran, $prefix) {
+            $nomorTransaksi = \App\Support\TransactionNumberGenerator::next(KpEggSale::class, $prefix, 3);
+
             $sale = KpEggSale::create([
                 'nomor_transaksi' => $nomorTransaksi,
                 'tanggal' => $validated['tanggal'],
@@ -233,6 +234,8 @@ class KpSaleController extends Controller
 
             $this->syncEggStock();
             KpCashFlow::syncAndRecalculate('hewani');
+
+            return $nomorTransaksi;
         });
 
         return redirect()->back()->with('success', "Penjualan berhasil dicatat dengan Nomor Struk: {$nomorTransaksi}");

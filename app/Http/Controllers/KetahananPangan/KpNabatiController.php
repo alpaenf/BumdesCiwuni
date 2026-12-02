@@ -175,9 +175,12 @@ class KpNabatiController extends Controller
         $totalHarga = round($validated['jumlah'] * $validated['harga_satuan'], 2);
         $status = ($validated['jumlah_pembayaran'] >= $totalHarga && $validated['metode_pembayaran'] !== 'Hutang') ? 'Lunas' : 'Belum Lunas';
 
-        $nomorTransaksi = 'STR-NBT-' . Carbon::parse($validated['tanggal'])->format('ymd') . '-' . str_pad(KpPlantSale::where('tanggal', $validated['tanggal'])->count() + 1, 3, '0', STR_PAD_LEFT);
+        $dateCode = Carbon::parse($validated['tanggal'])->format('ymd');
+        $prefix = "STR-NBT-{$dateCode}-";
 
-        DB::transaction(function () use ($validated, $comm, $totalHarga, $status, $nomorTransaksi) {
+        DB::transaction(function () use ($validated, $comm, $totalHarga, $status, $prefix) {
+            $nomorTransaksi = \App\Support\TransactionNumberGenerator::next(KpPlantSale::class, $prefix, 3);
+
             $sale = KpPlantSale::create([
                 'nomor_transaksi' => $nomorTransaksi,
                 'tanggal' => $validated['tanggal'],
