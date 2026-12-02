@@ -20,6 +20,9 @@ const cmsNav = [
 
 const portalNav = [
     { name: 'Dashboard Eksekutif', route: 'portal.exec.dashboard', icon: 'monitoring' },
+    { name: 'Laporan Keuangan', route: 'portal.exec.finance', icon: 'account_balance' },
+    { name: 'Administrasi BUMDes', route: 'portal.exec.admin', icon: 'fact_check' },
+    { name: 'Monitoring & Evaluasi', route: 'portal.exec.evaluation', icon: 'analytics' },
 ];
 </script>
 

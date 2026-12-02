@@ -21,6 +21,9 @@ use App\Http\Controllers\Portal\CmsController;
 use App\Http\Controllers\Portal\PostController;
 use App\Http\Controllers\Portal\UnitController;
 use App\Http\Controllers\Portal\ExecDashboardController;
+use App\Http\Controllers\Portal\ExecFinanceController;
+use App\Http\Controllers\Portal\ExecAdministrationController;
+use App\Http\Controllers\Portal\ExecEvaluationController;
 use App\Http\Controllers\Wifi\WifiPelangganController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -84,9 +87,30 @@ Route::middleware(['auth', 'role:admin'])->prefix('portal')->group(function () {
     });
 });
 
-// Executive Dashboard (admin + admin_unit + manager + manager_pusat)
+// Executive Dashboard, Consolidated Finance & Administration (admin + admin_unit + manager + manager_pusat)
 Route::middleware(['auth', 'role:admin_unit,manager,manager_pusat'])->group(function () {
     Route::get('/portal/dashboard', [ExecDashboardController::class, 'index'])->name('portal.exec.dashboard');
+    Route::get('/portal/keuangan', [ExecFinanceController::class, 'index'])->name('portal.exec.finance');
+    Route::get('/portal/keuangan/export/pdf', [ExecFinanceController::class, 'exportPdf'])->name('portal.exec.finance.pdf');
+    Route::get('/portal/keuangan/export/excel', [ExecFinanceController::class, 'exportExcel'])->name('portal.exec.finance.excel');
+
+    // Modul Administrasi BUMDes (Instrumen A-I & Dokumen Privat)
+    Route::get('/portal/administrasi', [ExecAdministrationController::class, 'index'])->name('portal.exec.admin');
+    Route::post('/portal/administrasi/periode', [ExecAdministrationController::class, 'storePeriod'])->name('portal.exec.admin.period.store');
+    Route::put('/portal/administrasi/periode/{period}/identitas', [ExecAdministrationController::class, 'updateIdentity'])->name('portal.exec.admin.identity.update');
+    Route::put('/portal/administrasi/periode/{period}/skor', [ExecAdministrationController::class, 'updateScores'])->name('portal.exec.admin.scores.update');
+    Route::put('/portal/administrasi/item/{item}', [ExecAdministrationController::class, 'updateItem'])->name('portal.exec.admin.item.update');
+    Route::post('/portal/administrasi/periode/{period}/dokumen', [ExecAdministrationController::class, 'uploadDocument'])->name('portal.exec.admin.document.upload');
+    Route::put('/portal/administrasi/dokumen/{document}/status', [ExecAdministrationController::class, 'updateDocumentStatus'])->name('portal.exec.admin.document.status');
+    Route::get('/portal/administrasi/dokumen/{document}/download', [ExecAdministrationController::class, 'downloadDocument'])->name('portal.exec.admin.document.download');
+    Route::delete('/portal/administrasi/dokumen/{document}', [ExecAdministrationController::class, 'deleteDocument'])->name('portal.exec.admin.document.delete');
+    Route::post('/portal/administrasi/periode/{period}/temuan', [ExecAdministrationController::class, 'storeFinding'])->name('portal.exec.admin.finding.store');
+    Route::put('/portal/administrasi/temuan/{finding}', [ExecAdministrationController::class, 'updateFinding'])->name('portal.exec.admin.finding.update');
+    Route::delete('/portal/administrasi/temuan/{finding}', [ExecAdministrationController::class, 'deleteFinding'])->name('portal.exec.admin.finding.delete');
+    Route::get('/portal/administrasi/periode/{period}/pdf', [ExecAdministrationController::class, 'exportPdf'])->name('portal.exec.admin.pdf');
+
+    // Monitoring, Evaluasi & Tindak Lanjut
+    Route::get('/portal/evaluasi', [ExecEvaluationController::class, 'index'])->name('portal.exec.evaluation');
 });
 
 // =====================================================
