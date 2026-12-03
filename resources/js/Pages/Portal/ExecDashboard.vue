@@ -310,7 +310,7 @@ const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map(
                             {{ ringkasan.unitAktif }} Unit Aktif
                         </p>
                         <p class="mt-1 text-xs text-slate-600">
-                            {{ ringkasan.unitTerintegrasi }} dari 4 unit terhubung ke database lokal saat ini
+                            {{ ringkasan.unitTerintegrasi }} dari 4 unit internal terintegrasi<span v-if="ringkasan.unitEksternalCms"> (+{{ ringkasan.unitEksternalCms }} profil eksternal di CMS)</span>
                         </p>
                     </div>
 

@@ -26,7 +26,10 @@ class ExecutiveDashboardService
         [$periodMeta, $startDate, $endDate, $prevStart, $prevEnd] = $this->financeService->resolvePeriod($request);
 
         $units = Unit::orderBy('urutan')->get();
-        $unitAktifCount = $units->where('status', 'aktif')->count();
+        $allowedSlugs = ['simpan-pinjam', 'wifi', 'ketahanan-pangan', 'perdagangan-besar'];
+        $activeUnits = $units->whereIn('slug', $allowedSlugs)->values();
+        $unitAktifCount = $activeUnits->where('status', 'aktif')->count();
+        $unitEksternalCount = $units->where('tipe', 'external')->where('status', 'aktif')->count();
 
         // Hitung ringkasan periode aktif untuk 4 unit usaha
         $sp = $this->spService->getSummary($startDate, $endDate);
@@ -94,9 +97,6 @@ class ExecutiveDashboardService
         ];
 
         // Susun array ringkasan unit sesuai tabel `units` (4 unit utama + status aktual)
-        $allowedSlugs = ['simpan-pinjam', 'wifi', 'ketahanan-pangan', 'perdagangan-besar'];
-        $activeUnits = $units->whereIn('slug', $allowedSlugs)->values();
-
         $unitCards = $activeUnits->map(function (Unit $unit) use ($unitResults) {
             $res = $unitResults[$unit->slug] ?? [
                 'data_available' => false,
@@ -146,6 +146,7 @@ class ExecutiveDashboardService
             'ringkasan' => [
                 'unitAktif' => $unitAktifCount,
                 'unitTerintegrasi' => collect($unitResults)->where('data_available', true)->count(),
+                'unitEksternalCms' => $unitEksternalCount,
                 'totalPendapatan' => round($totalPendapatan, 2),
                 'prevPendapatan' => round($prevPendapatan, 2),
                 'pendapatanDeltaPct' => $pendapatanDeltaPct,
