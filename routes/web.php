@@ -24,6 +24,7 @@ use App\Http\Controllers\Portal\ExecDashboardController;
 use App\Http\Controllers\Portal\ExecFinanceController;
 use App\Http\Controllers\Portal\ExecAdministrationController;
 use App\Http\Controllers\Portal\ExecEvaluationController;
+use App\Http\Controllers\Portal\FinanceBookController;
 use App\Http\Controllers\Wifi\WifiPelangganController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -111,6 +112,62 @@ Route::middleware(['auth', 'role:admin_unit,manager,manager_pusat'])->group(func
 
     // Monitoring, Evaluasi & Tindak Lanjut
     Route::get('/portal/evaluasi', [ExecEvaluationController::class, 'index'])->name('portal.exec.evaluation');
+
+    // Modul Pembukuan & Keuangan BUMDes (Tahap 2+)
+    Route::prefix('portal/pembukuan')->name('portal.exec.book.')->group(function () {
+        // Operasional Baca, Input Draf/Tercatat & Unduh Laporan (admin_unit, manager, manager_pusat, admin)
+        Route::get('/transaksi', [FinanceBookController::class, 'transactions'])->name('transactions');
+        Route::post('/transaksi', [FinanceBookController::class, 'storeTransaction'])->name('transactions.store');
+        Route::put('/transaksi/{transaction}', [FinanceBookController::class, 'updateTransaction'])->name('transactions.update');
+        Route::delete('/transaksi/{transaction}', [FinanceBookController::class, 'destroyTransaction'])->name('transactions.destroy');
+        Route::get('/transaksi/{transaction}/bukti', [FinanceBookController::class, 'downloadProof'])->name('transactions.proof');
+
+        Route::get('/pengaturan', [FinanceBookController::class, 'settings'])->name('settings');
+
+        // Tahap 3: Buku Kas Umum & Buku Besar
+        Route::get('/buku-kas-umum', [FinanceBookController::class, 'generalCashBook'])->name('bku');
+        Route::get('/buku-kas-umum/pdf', [FinanceBookController::class, 'generalCashBookPdf'])->name('bku.pdf');
+        Route::get('/buku-kas-umum/excel', [FinanceBookController::class, 'generalCashBookExcel'])->name('bku.excel');
+
+        Route::get('/buku-besar', [FinanceBookController::class, 'generalLedger'])->name('ledger');
+        Route::get('/buku-besar/pdf', [FinanceBookController::class, 'generalLedgerPdf'])->name('ledger.pdf');
+        Route::get('/buku-besar/excel', [FinanceBookController::class, 'generalLedgerExcel'])->name('ledger.excel');
+
+        // Tahap 4: Laporan Keuangan Bulanan (BKU, Buku Besar, Laba Rugi, Arus Kas)
+        Route::get('/laporan-bulanan', [FinanceBookController::class, 'monthlyReports'])->name('monthly');
+        Route::get('/laporan-bulanan/pdf', [FinanceBookController::class, 'monthlyReportsPdf'])->name('monthly.pdf');
+        Route::get('/laporan-bulanan/excel', [FinanceBookController::class, 'monthlyReportsExcel'])->name('monthly.excel');
+
+        // Tahap 5: Laporan Tahunan, Perubahan Ekuitas, Neraca & Inventaris
+        Route::get('/laporan-tahunan', [FinanceBookController::class, 'annualReports'])->name('annual');
+        Route::get('/laporan-tahunan/pdf', [FinanceBookController::class, 'annualReportsPdf'])->name('annual.pdf');
+        Route::get('/laporan-tahunan/excel', [FinanceBookController::class, 'annualReportsExcel'])->name('annual.excel');
+
+        Route::get('/inventaris', [FinanceBookController::class, 'inventories'])->name('inventories');
+        Route::post('/inventaris', [FinanceBookController::class, 'storeInventory'])->name('inventories.store');
+        Route::put('/inventaris/{inventory}', [FinanceBookController::class, 'updateInventory'])->name('inventories.update');
+        Route::get('/inventaris/{inventory}/bukti', [FinanceBookController::class, 'downloadInventoryProof'])->name('inventories.proof');
+        Route::get('/inventaris/pdf', [FinanceBookController::class, 'inventoriesPdf'])->name('inventories.pdf');
+        Route::get('/inventaris/excel', [FinanceBookController::class, 'inventoriesExcel'])->name('inventories.excel');
+
+        // Tahap 6 Pratinjau Baca
+        Route::get('/integrasi-unit/preview', [FinanceBookController::class, 'previewUnitSync'])->name('unit-sync.preview');
+
+        // Wewenang Otorisasi Pimpinan / Pengelola Pusat (manager, manager_pusat, admin)
+        Route::middleware(['role:manager,manager_pusat'])->group(function () {
+            Route::put('/transaksi/{transaction}/status', [FinanceBookController::class, 'updateTransactionStatus'])->name('transactions.status');
+            Route::post('/kategori', [FinanceBookController::class, 'storeCategory'])->name('categories.store');
+            Route::put('/kategori/{category}', [FinanceBookController::class, 'updateCategory'])->name('categories.update');
+            Route::post('/akun', [FinanceBookController::class, 'storeAccount'])->name('accounts.store');
+            Route::post('/saldo-awal', [FinanceBookController::class, 'storeOpeningBalance'])->name('opening-balances.store');
+            Route::put('/saldo-awal/{openingBalance}', [FinanceBookController::class, 'updateOpeningBalance'])->name('opening-balances.update');
+            Route::delete('/saldo-awal/{openingBalance}', [FinanceBookController::class, 'deleteOpeningBalance'])->name('opening-balances.destroy');
+            Route::put('/kebijakan-pad/{policy}', [FinanceBookController::class, 'updatePadPolicy'])->name('pad-policies.update');
+            Route::post('/laporan-tahunan/impor-historis', [FinanceBookController::class, 'importHistoricalOpeningDraft'])->name('annual.import-historical');
+            Route::delete('/inventaris/{inventory}', [FinanceBookController::class, 'destroyInventory'])->name('inventories.destroy');
+            Route::post('/integrasi-unit/sync', [FinanceBookController::class, 'syncFromUnits'])->name('unit-sync.run');
+        });
+    });
 });
 
 // =====================================================

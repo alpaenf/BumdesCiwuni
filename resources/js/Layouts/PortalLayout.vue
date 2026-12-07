@@ -20,6 +20,13 @@ const cmsNav = [
 
 const portalNav = [
     { name: 'Dashboard Eksekutif', route: 'portal.exec.dashboard', icon: 'monitoring' },
+    { name: 'Pembukuan & Transaksi', route: 'portal.exec.book.transactions', icon: 'receipt_long' },
+    { name: 'Buku Kas Umum', route: 'portal.exec.book.bku', icon: 'menu_book' },
+    { name: 'Buku Besar', route: 'portal.exec.book.ledger', icon: 'library_books' },
+    { name: 'Laporan Bulanan', route: 'portal.exec.book.monthly', icon: 'summarize' },
+    { name: 'Laporan Tahunan & Neraca', route: 'portal.exec.book.annual', icon: 'assessment' },
+    { name: 'Inventaris & Aset', route: 'portal.exec.book.inventories', icon: 'inventory_2' },
+    { name: 'Master Akun & PAD', route: 'portal.exec.book.settings', icon: 'tune' },
     { name: 'Laporan Keuangan', route: 'portal.exec.finance', icon: 'account_balance' },
     { name: 'Administrasi BUMDes', route: 'portal.exec.admin', icon: 'fact_check' },
     { name: 'Monitoring & Evaluasi', route: 'portal.exec.evaluation', icon: 'analytics' },

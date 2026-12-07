@@ -25,6 +25,7 @@ const props = defineProps({
     unitSeries: { type: Object, default: () => ({}) },
     financialTable: { type: Array, default: () => [] },
     accountingStatus: { type: Object, default: () => ({}) },
+    accountingIntegration: { type: Object, default: null },
 });
 
 const periodType = ref(props.period?.period_type || 'monthly');
@@ -1127,6 +1128,106 @@ const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map(
                                 Belum ada temuan terbuka pada periode ini. Anda tetap dapat menindaklanjuti kelengkapan {{ evaluation.follow_up?.counts?.belum_ada || 0 }} item administrasi yang masih berstatus Belum Ada melalui menu Administrasi BUMDes.
                             </p>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 8. Konsolidasi Modul Pembukuan, Posisi Keuangan & Rekonsiliasi Akuntansi (Tahap 6) -->
+            <section v-if="accountingIntegration" class="space-y-5 rounded-2xl border border-blue-200 bg-white p-5">
+                <div class="flex flex-col gap-3 border-b border-slate-100 pb-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-blue-700">
+                            Sinkronisasi Modul Keuangan &amp; Pembukuan BUMDes
+                        </p>
+                        <h3 class="mt-1 text-lg font-bold text-slate-900">
+                            Posisi Kas, Rekonsiliasi Unit, Inventaris &amp; Neraca ({{ accountingIntegration.period_label }})
+                        </h3>
+                        <p class="mt-0.5 text-xs text-slate-600">
+                            Terhubung langsung dari Buku Kas Umum, Buku Besar, Laba Rugi, Arus Kas, Perubahan Ekuitas, Neraca, dan Register Inventaris secara read-only.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-xs font-semibold">
+                        <Link :href="route('portal.exec.book.transactions')" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-blue-900 hover:bg-blue-100">
+                            Pembukuan ({{ accountingIntegration.sync_preview?.belum_tersinkron || 0 }} belum sinkron)
+                        </Link>
+                        <Link :href="route('portal.exec.book.monthly')" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-700 hover:bg-slate-100">
+                            Laporan Bulanan
+                        </Link>
+                        <Link :href="route('portal.exec.book.annual')" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-700 hover:bg-slate-100">
+                            Neraca &amp; Tahunan
+                        </Link>
+                        <Link :href="route('portal.exec.book.inventories')" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-700 hover:bg-slate-100">
+                            Inventaris
+                        </Link>
+                    </div>
+                </div>
+
+                <!-- 4 Kartu Posisi Akuntansi & Inventaris -->
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                        <p class="text-[11px] font-semibold uppercase text-slate-600">Saldo Kas &amp; Bank BKU (Periode)</p>
+                        <p class="mt-1 font-mono text-lg font-bold text-blue-900">{{ formatCurrency(accountingIntegration.bku.saldo_akhir) }}</p>
+                        <p class="mt-1 text-slate-600">Masuk: {{ formatCurrency(accountingIntegration.bku.pemasukan) }} | Keluar: {{ formatCurrency(accountingIntegration.bku.pengeluaran) }}</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                        <p class="text-[11px] font-semibold uppercase text-slate-600">Laba Kotor &amp; Alokasi PAD (Periode)</p>
+                        <p class="mt-1 font-mono text-lg font-bold text-slate-900">{{ formatCurrency(accountingIntegration.laba_rugi_periode.laba_kotor) }}</p>
+                        <p class="mt-1 text-slate-600">PAD: {{ formatCurrency(accountingIntegration.laba_rugi_periode.alokasi_pad) }} | Ditahan: {{ formatCurrency(accountingIntegration.laba_rugi_periode.laba_bersih_ditahan) }}</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                        <p class="text-[11px] font-semibold uppercase text-slate-600">Piutang &amp; Kewajiban (Neraca {{ accountingIntegration.posisi_keuangan_tahun.tahun }})</p>
+                        <p class="mt-1 font-mono text-sm font-bold text-slate-900">
+                            Piutang: {{ formatCurrency(accountingIntegration.posisi_keuangan_tahun.piutang_akuntansi) }} | Utang/PAD: {{ formatCurrency(accountingIntegration.posisi_keuangan_tahun.total_kewajiban) }}
+                        </p>
+                        <p class="mt-1 text-slate-600">Piutang unit operasional: {{ formatCurrency(accountingIntegration.piutang_kewajiban_operasional.piutang_unit) }}</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                        <p class="text-[11px] font-semibold uppercase text-slate-600">Ringkasan Aset &amp; Inventaris</p>
+                        <p class="mt-1 font-mono text-lg font-bold text-slate-900">{{ formatCurrency(accountingIntegration.inventaris.aset_tetap_nilai) }}</p>
+                        <p class="mt-1 text-slate-600">Perlengkapan: {{ formatCurrency(accountingIntegration.inventaris.perlengkapan_nilai) }} | Persediaan: {{ formatCurrency(accountingIntegration.inventaris.persediaan_nilai) }}</p>
+                    </div>
+                </div>
+
+                <!-- Tabel Rekonsiliasi 4 Unit Operasional vs Buku Besar Akuntansi -->
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-left text-xs">
+                        <thead>
+                            <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
+                                <th class="px-3 py-2.5">Unit Usaha</th>
+                                <th class="px-3 py-2.5 text-right">Pendapatan Unit</th>
+                                <th class="px-3 py-2.5 text-right">Pendapatan Pembukuan</th>
+                                <th class="px-3 py-2.5 text-right">Pengeluaran Unit</th>
+                                <th class="px-3 py-2.5 text-right">Pengeluaran Pembukuan</th>
+                                <th class="px-3 py-2.5 text-right">Status Sinkronisasi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="r in accountingIntegration.unit_reconciliation" :key="r.slug">
+                                <td class="px-3 py-2.5 font-semibold text-slate-900">{{ r.nama }}</td>
+                                <td class="px-3 py-2.5 text-right font-mono">{{ formatCurrency(r.operasional_pendapatan) }}</td>
+                                <td class="px-3 py-2.5 text-right font-mono">{{ formatCurrency(r.akuntansi_pendapatan) }}</td>
+                                <td class="px-3 py-2.5 text-right font-mono">{{ r.operasional_pengeluaran !== null ? formatCurrency(r.operasional_pengeluaran) : 'Belum Tercatat' }}</td>
+                                <td class="px-3 py-2.5 text-right font-mono">{{ formatCurrency(r.akuntansi_pengeluaran) }}</td>
+                                <td class="px-3 py-2.5 text-right">
+                                    <span class="rounded border px-2 py-0.5 text-[10px] font-semibold"
+                                        :class="r.belum_tersinkron === 0 && Math.abs(r.selisih_pendapatan) < 10 ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-900'">
+                                        {{ r.belum_tersinkron > 0 ? r.belum_tersinkron + ' belum sinkron' : (Math.abs(r.selisih_pendapatan) < 10 ? 'Konsisten' : 'Selisih ' + formatCurrency(r.selisih_pendapatan)) }}
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Peringatan Akuntansi & Temuan Historis (Tidak Dikoreksi Otomatis) -->
+                <div v-if="(accountingIntegration.warnings || []).length > 0" class="space-y-2">
+                    <div
+                        v-for="(w, idx) in accountingIntegration.warnings"
+                        :key="idx"
+                        class="rounded-xl border px-4 py-2.5 text-xs"
+                        :class="w.tingkat === 'kritis' ? 'border-rose-300 bg-rose-50 text-rose-900' : w.tingkat === 'peringatan' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-blue-200 bg-blue-50 text-blue-900'"
+                    >
+                        <strong>{{ w.judul }}:</strong> {{ w.pesan }}
                     </div>
                 </div>
             </section>

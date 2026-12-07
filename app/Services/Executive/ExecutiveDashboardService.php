@@ -3,6 +3,7 @@
 namespace App\Services\Executive;
 
 use App\Models\Unit;
+use App\Services\Finance\AccountingDashboardSyncService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -16,6 +17,7 @@ class ExecutiveDashboardService
         private ExecutiveFinanceService $financeService,
         private AdministrationInstrumentService $adminService,
         private ExecutiveEvaluationService $evaluationService,
+        private AccountingDashboardSyncService $accountingSyncService,
     ) {}
 
     /**
@@ -139,6 +141,11 @@ class ExecutiveDashboardService
             $finance,
             $adminSummary
         );
+        $accountingIntegration = $this->accountingSyncService->buildForDashboard(
+            $periodMeta,
+            $finance['unitRecap'],
+            $finance['consolidatedSummary']
+        );
 
         return [
             'period' => $periodMeta,
@@ -157,6 +164,7 @@ class ExecutiveDashboardService
             ],
             'administrationSummary' => $adminSummary,
             'evaluation' => $evaluation,
+            'accountingIntegration' => $accountingIntegration,
             'financeSummary' => $finance['consolidatedSummary'],
             'unitRecap' => $finance['unitRecap'],
             'totalRow' => $finance['totalRow'],
