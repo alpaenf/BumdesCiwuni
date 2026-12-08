@@ -9,6 +9,7 @@ use App\Models\KetahananPangan\KpFeedPurchase;
 use App\Models\KetahananPangan\KpFeedStock;
 use App\Models\KetahananPangan\KpFeedUsage;
 use App\Models\Unit;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -430,5 +431,75 @@ class KpFeedController extends Controller
         });
 
         return redirect()->back()->with('success', 'Catatan pemakaian pakan berhasil dihapus.');
+    }
+
+    public function exportPdf(Request $request)
+    {
+        $unit = $this->authorizeUnit();
+        $activeTab = $request->input('tab', 'pemakaian');
+        if (!in_array($activeTab, ['pemakaian', 'pembelian', 'semua'], true)) {
+            $activeTab = 'pemakaian';
+        }
+
+        $currentStock = $this->syncFeedStock();
+        $today = Carbon::now('Asia/Jakarta')->toDateString();
+        $startOfMonth = Carbon::now('Asia/Jakarta')->startOfMonth()->toDateString();
+
+        $isAll = $request->boolean('all', false) || $request->input('filter_preset') === 'all';
+        $filterPreset = $request->input('filter_preset', '');
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+
+        if (!$isAll && (empty($startDate) || empty($endDate))) {
+            if ($filterPreset === 'today') {
+                $startDate = $today;
+                $endDate = $today;
+            } elseif ($filterPreset === 'this_month') {
+                $startDate = $startOfMonth;
+                $endDate = $today;
+            } else {
+                $hasDataThisMonth = KpFeedUsage::whereBetween('tanggal', [$startOfMonth, $today])->exists()
+                    || KpFeedPurchase::whereBetween('tanggal', [$startOfMonth, $today])->exists();
+                if ($hasDataThisMonth) {
+                    $startDate = $startOfMonth;
+                    $endDate = $today;
+                } else {
+                    $isAll = true;
+                    $startDate = '';
+                    $endDate = '';
+                }
+            }
+        }
+
+        $usagesQuery = KpFeedUsage::query();
+        $purchasesQuery = KpFeedPurchase::query();
+        if (!$isAll) {
+            $usagesQuery->whereBetween('tanggal', [$startDate, $endDate]);
+            $purchasesQuery->whereBetween('tanggal', [$startDate, $endDate]);
+        }
+
+        $usages = $usagesQuery->orderBy('tanggal')->orderBy('id')->get();
+        $purchases = $purchasesQuery->orderBy('tanggal')->orderBy('id')->get();
+
+        $summary = [
+            'stok_saat_ini_kg' => (float) $currentStock,
+            'total_beli_kg' => (float) $purchases->sum('jumlah_kg'),
+            'total_biaya_beli' => (float) $purchases->sum('total_biaya'),
+            'total_pakai_kg' => (float) $usages->sum('total_kebutuhan_kg'),
+        ];
+
+        $pdf = Pdf::loadView('ketahanan_pangan.pakan_pdf', [
+            'unit' => $unit,
+            'activeTab' => $activeTab,
+            'isAll' => $isAll,
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'usages' => $usages,
+            'purchases' => $purchases,
+            'summary' => $summary,
+        ])->setPaper('a4', 'landscape');
+
+        $suffix = $isAll ? 'semua-data' : ($startDate . '-sd-' . $endDate);
+        return $pdf->stream('logistik-pakan-' . $activeTab . '-' . $suffix . '.pdf');
     }
 }

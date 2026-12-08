@@ -471,6 +471,30 @@
                 </tbody>
             </table>
         </div>
+
+        <!-- Tanda Tangan -->
+        <table style="width: 100%; margin-top: 28px; border-collapse: collapse; page-break-inside: avoid;">
+            <tr style="background: transparent !important;">
+                <td style="width: 33%; border: none !important; text-align: center; vertical-align: top; font-size: 10px; padding: 4px 6px;">
+                    <div>Mengetahui,</div>
+                    <div style="font-weight: 700; margin-top: 2px;">Direktur BUMDes Dammar Wulan</div>
+                    <div style="height: 56px;"></div>
+                    <div style="font-weight: 700;">( ............................................ )</div>
+                </td>
+                <td style="width: 34%; border: none !important; text-align: center; vertical-align: top; font-size: 10px; padding: 4px 6px;">
+                    <div>Mengetahui,</div>
+                    <div style="font-weight: 700; margin-top: 2px;">Bendahara BUMDes Dammar Wulan</div>
+                    <div style="height: 56px;"></div>
+                    <div style="font-weight: 700;">( ............................................ )</div>
+                </td>
+                <td style="width: 33%; border: none !important; text-align: center; vertical-align: top; font-size: 10px; padding: 4px 6px;">
+                    <div>Desa Ciwuni, {{ now('Asia/Jakarta')->translatedFormat('d F Y') }}</div>
+                    <div style="font-weight: 700; margin-top: 2px;">Manager Unit Simpan Pinjam</div>
+                    <div style="height: 56px;"></div>
+                    <div style="font-weight: 700;">( ............................................ )</div>
+                </td>
+            </tr>
+        </table>
     </div>
 
 </body>

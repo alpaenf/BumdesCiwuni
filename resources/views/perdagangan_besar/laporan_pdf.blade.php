@@ -155,19 +155,25 @@
         </tfoot>
     </table>
 
-    <table class="footer">
+    <table class="footer" style="page-break-inside: avoid;">
         <tr>
-            <td width="50%">
+            <td width="33%">
                 Mengetahui,<br>
                 <strong>Direktur BUMDes Dammar Wulan</strong>
                 <br><br><br><br>
-                ( .................................................. )
+                <strong>( ............................................ )</strong>
             </td>
-            <td width="50%">
-                Ciwuni, {{ now()->translatedFormat('d F Y') }}<br>
-                <strong>Admin Unit Perdagangan Besar</strong>
+            <td width="34%">
+                Mengetahui,<br>
+                <strong>Bendahara BUMDes Dammar Wulan</strong>
                 <br><br><br><br>
-                ( <strong>{{ auth()->user()->nama ?? 'Admin Unit' }}</strong> )
+                <strong>( ............................................ )</strong>
+            </td>
+            <td width="33%">
+                Desa Ciwuni, {{ now('Asia/Jakarta')->translatedFormat('d F Y') }}<br>
+                <strong>Manager Unit Perdagangan Besar</strong>
+                <br><br><br><br>
+                <strong>( ............................................ )</strong>
             </td>
         </tr>
     </table>

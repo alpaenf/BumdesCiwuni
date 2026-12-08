@@ -102,16 +102,22 @@ const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
             </div>
 
             <!-- Tanda Tangan Cetak -->
-            <div class="grid grid-cols-2 text-center text-xs text-slate-700 mt-10 pt-6 border-t border-slate-200">
+            <div class="grid grid-cols-3 text-center text-xs text-slate-700 mt-10 pt-6 border-t border-slate-200 gap-4">
                 <div>
                     <p>Mengetahui,</p>
-                    <p class="font-bold mt-1">Direktur BUMDes Ciwuni</p>
+                    <p class="font-bold mt-1">Direktur BUMDes Dammar Wulan</p>
                     <div class="h-16"></div>
                     <p class="font-bold underline">( ............................................ )</p>
                 </div>
                 <div>
-                    <p>Ciwuni, {{ new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) }}</p>
-                    <p class="font-bold mt-1">Pengelola Unit Hewani</p>
+                    <p>Mengetahui,</p>
+                    <p class="font-bold mt-1">Bendahara BUMDes Dammar Wulan</p>
+                    <div class="h-16"></div>
+                    <p class="font-bold underline">( ............................................ )</p>
+                </div>
+                <div>
+                    <p>Desa Ciwuni, {{ new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) }}</p>
+                    <p class="font-bold mt-1">Manager Unit Ketahanan Pangan</p>
                     <div class="h-16"></div>
                     <p class="font-bold underline">( ............................................ )</p>
                 </div>

@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import KetahananPanganLayout from '@/Layouts/KetahananPangan/KetahananPanganLayout.vue';
 
@@ -385,6 +385,14 @@ const deleteUsage = (id) => {
 };
 
 const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
+
+const pdfUrl = computed(() => route('kp.feed.pdf', {
+    tab: currentTab.value,
+    start_date: isAllData.value ? undefined : (startDate.value || undefined),
+    end_date: isAllData.value ? undefined : (endDate.value || undefined),
+    all: isAllData.value ? 1 : undefined,
+    filter_preset: activePreset.value || undefined,
+}));
 </script>
 
 <template>
@@ -553,6 +561,15 @@ const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
                         <span class="material-symbols-outlined text-sm">filter_alt</span>
                         Filter
                     </button>
+                    <a 
+                        :href="pdfUrl"
+                        target="_blank"
+                        class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1"
+                        title="Cetak laporan logistik pakan ke format PDF"
+                    >
+                        <span class="material-symbols-outlined text-sm">picture_as_pdf</span>
+                        Cetak PDF
+                    </a>
                 </div>
             </div>
 

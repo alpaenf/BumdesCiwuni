@@ -10,6 +10,7 @@ use App\Models\KetahananPangan\KpExpense;
 use App\Models\KetahananPangan\KpOtherIncome;
 use App\Models\LandingPageSetting;
 use App\Models\Unit;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -28,35 +29,104 @@ class KpReportController extends Controller
         return $unit;
     }
 
+    private function resolveProductionReportData(Request $request): array
+    {
+        $today = Carbon::now('Asia/Jakarta')->toDateString();
+        $startOfMonth = Carbon::now('Asia/Jakarta')->startOfMonth()->toDateString();
+        $endOfMonth = Carbon::now('Asia/Jakarta')->endOfMonth()->toDateString();
+
+        $isAll = $request->boolean('all', false) || $request->input('filter_preset') === 'all';
+        $filterPreset = $request->input('filter_preset', '');
+
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+
+        if (!$isAll && (empty($startDate) || empty($endDate))) {
+            if ($filterPreset === 'today') {
+                $startDate = $today;
+                $endDate = $today;
+            } elseif ($filterPreset === 'this_month') {
+                $startDate = $startOfMonth;
+                $endDate = $endOfMonth;
+            } else {
+                $hasDataThisMonth = KpEggProduction::whereBetween('tanggal', [$startOfMonth, $endOfMonth])->exists();
+                if ($hasDataThisMonth) {
+                    $startDate = $startOfMonth;
+                    $endDate = $endOfMonth;
+                    $filterPreset = 'this_month';
+                } else {
+                    $isAll = true;
+                    $filterPreset = 'all';
+                    $startDate = '';
+                    $endDate = '';
+                }
+            }
+        }
+
+        $query = KpEggProduction::query();
+        if (!$isAll) {
+            $query->whereBetween('tanggal', [$startDate, $endDate]);
+        }
+
+        $productions = $query->orderBy('tanggal')->orderBy('id')->get();
+
+        $summary = [
+            'total_produksi_butir' => (int) $productions->sum('produksi_butir'),
+            'total_produksi_kg' => (float) $productions->sum('produksi_kg'),
+            'total_retak_butir' => (int) $productions->sum('telur_retak_butir'),
+            'total_rusak_butir' => (int) $productions->sum('telur_rusak_butir'),
+            'total_estimasi_pendapatan' => (float) $productions->sum('pendapatan_estimasi'),
+        ];
+
+        return [
+            'productions' => $productions,
+            'isAll' => $isAll,
+            'filterPreset' => $filterPreset,
+            'startDate' => $isAll ? '' : $startDate,
+            'endDate' => $isAll ? '' : $endDate,
+            'today' => $today,
+            'summary' => $summary,
+        ];
+    }
+
     // 1. Laporan Produksi Telur
     public function produksi(Request $request): Response
     {
         $unit = $this->authorizeUnit();
         $user = Auth::user();
-
-        $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $endDate = $request->input('end_date', Carbon::now()->endOfMonth()->toDateString());
-
-        $productions = KpEggProduction::whereBetween('tanggal', [$startDate, $endDate])
-            ->orderBy('tanggal')
-            ->get();
-
-        $summary = [
-            'total_produksi_kg' => (float) $productions->sum('produksi_kg'),
-            'total_retak_butir' => (int) $productions->sum('telur_retak_butir'),
-            'total_rusak_butir' => (int) $productions->sum('telur_rusak_butir'),
-        ];
+        $data = $this->resolveProductionReportData($request);
 
         return Inertia::render('ketahanan pangan/Hewani/LaporanProduksi', [
             'unit' => $unit,
             'user' => $user,
-            'productions' => $productions,
+            'productions' => $data['productions'],
             'filters' => [
-                'start_date' => $startDate,
-                'end_date' => $endDate,
+                'start_date' => $data['startDate'],
+                'end_date' => $data['endDate'],
+                'is_all' => $data['isAll'],
+                'filter_preset' => $data['filterPreset'],
+                'today' => $data['today'],
             ],
-            'summary' => $summary,
+            'summary' => $data['summary'],
         ]);
+    }
+
+    public function exportProduksiPdf(Request $request)
+    {
+        $unit = $this->authorizeUnit();
+        $data = $this->resolveProductionReportData($request);
+
+        $pdf = Pdf::loadView('ketahanan_pangan.produksi_pdf', [
+            'unit' => $unit,
+            'productions' => $data['productions'],
+            'isAll' => $data['isAll'],
+            'startDate' => $data['startDate'],
+            'endDate' => $data['endDate'],
+            'summary' => $data['summary'],
+        ])->setPaper('a4', 'landscape');
+
+        $suffix = $data['isAll'] ? 'semua-data' : ($data['startDate'] . '-sd-' . $data['endDate']);
+        return $pdf->stream('laporan-produksi-telur-' . $suffix . '.pdf');
     }
 
     // 2. Laporan Penjualan Telur
@@ -172,10 +242,16 @@ class KpReportController extends Controller
 
         // Biaya Tetap
         $fixedItems = [
-            'Biaya Sewa' => (float) KpExpense::where('unit_kategori', 'hewani')->where('kategori_biaya', 'Biaya Sewa')->whereBetween('tanggal', [$startDate, $endDate])->sum('nominal'),
+            'Biaya Sewa Kandang' => (float) KpExpense::where('unit_kategori', 'hewani')
+                ->whereIn('kategori_biaya', ['Biaya Sewa Kandang', 'Biaya Sewa'])
+                ->whereBetween('tanggal', [$startDate, $endDate])
+                ->sum('nominal'),
+            'Biaya Penyusutan Ayam' => (float) KpExpense::where('unit_kategori', 'hewani')
+                ->whereIn('kategori_biaya', ['Biaya Penyusutan Ayam', 'Biaya Penyusutan Bibit Ayam'])
+                ->whereBetween('tanggal', [$startDate, $endDate])
+                ->sum('nominal'),
             'Biaya Pajak' => (float) KpExpense::where('unit_kategori', 'hewani')->where('kategori_biaya', 'Biaya Pajak')->whereBetween('tanggal', [$startDate, $endDate])->sum('nominal'),
             'Biaya Tenaga Kerja' => (float) KpExpense::where('unit_kategori', 'hewani')->where('kategori_biaya', 'Biaya Tenaga Kerja')->whereBetween('tanggal', [$startDate, $endDate])->sum('nominal'),
-            'Biaya Penyusutan Bibit Ayam' => (float) KpExpense::where('unit_kategori', 'hewani')->where('kategori_biaya', 'Biaya Penyusutan Bibit Ayam')->whereBetween('tanggal', [$startDate, $endDate])->sum('nominal'),
         ];
         $totalBiayaTetap = array_sum($fixedItems);
 

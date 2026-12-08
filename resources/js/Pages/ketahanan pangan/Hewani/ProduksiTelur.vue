@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import KetahananPanganLayout from '@/Layouts/KetahananPangan/KetahananPanganLayout.vue';
 
@@ -333,6 +333,13 @@ const deleteProduction = (id) => {
         router.delete(route('kp.production.destroy', id));
     }
 };
+
+const pdfUrl = computed(() => route('kp.report.produksi.pdf', {
+    start_date: isAllData.value ? undefined : (startDate.value || undefined),
+    end_date: isAllData.value ? undefined : (endDate.value || undefined),
+    all: isAllData.value ? 1 : undefined,
+    filter_preset: activePreset.value || undefined,
+}));
 </script>
 
 <template>
@@ -517,6 +524,15 @@ const deleteProduction = (id) => {
                         <span class="material-symbols-outlined text-sm">filter_alt</span>
                         Filter
                     </button>
+                    <a 
+                        :href="pdfUrl"
+                        target="_blank"
+                        class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1"
+                        title="Cetak laporan produksi telur ke format PDF"
+                    >
+                        <span class="material-symbols-outlined text-sm">picture_as_pdf</span>
+                        Cetak PDF
+                    </a>
                 </div>
             </div>
 

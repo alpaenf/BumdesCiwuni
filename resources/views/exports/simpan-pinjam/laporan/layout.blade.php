@@ -28,7 +28,13 @@
     .text-right { text-align: right; }
     .text-center { text-align: center; }
 
-    .page-footer { margin-top: 16px; border-top: 1px solid #ddd; padding-top: 6px; font-size: 7.5pt; color: #888; display: flex; justify-content: space-between; }
+    .footer-sign { width: 100%; margin-top: 24px; border-collapse: collapse; page-break-inside: avoid; }
+    .footer-sign tr, .footer-sign tr:nth-child(even), .footer-sign tr:last-child { background: transparent !important; }
+    .footer-sign td, .footer-sign tr:last-child td { border: none !important; text-align: center; vertical-align: top; font-size: 8.5pt; padding: 4px 8px; }
+    .footer-sign p { margin: 2px 0; }
+    .sign-space { height: 52px; }
+
+    .page-footer { margin-top: 14px; border-top: 1px solid #ddd; padding-top: 6px; font-size: 7.5pt; color: #888; display: flex; justify-content: space-between; }
 </style>
 </head>
 <body>
@@ -54,9 +60,32 @@
 
     @yield('content')
 
+    <table class="footer-sign">
+        <tr>
+            <td style="width: 33%;">
+                <p>Mengetahui,</p>
+                <p><strong>Direktur BUMDes Dammar Wulan</strong></p>
+                <div class="sign-space"></div>
+                <p><strong>( ............................................ )</strong></p>
+            </td>
+            <td style="width: 34%;">
+                <p>Mengetahui,</p>
+                <p><strong>Bendahara BUMDes Dammar Wulan</strong></p>
+                <div class="sign-space"></div>
+                <p><strong>( ............................................ )</strong></p>
+            </td>
+            <td style="width: 33%;">
+                <p>Desa Ciwuni, {{ now('Asia/Jakarta')->translatedFormat('d F Y') }}</p>
+                <p><strong>Manager Unit Simpan Pinjam</strong></p>
+                <div class="sign-space"></div>
+                <p><strong>( ............................................ )</strong></p>
+            </td>
+        </tr>
+    </table>
+
     <div class="page-footer">
         <span>BUMDes Dammar Wulan &mdash; Unit Simpan Pinjam</span>
-        <span>Dokumen resmi &mdash; tidak perlu tanda tangan digital</span>
+        <span>Dicetak: {{ now('Asia/Jakarta')->format('d/m/Y H:i') }} WIB</span>
     </div>
 </body>
 </html>

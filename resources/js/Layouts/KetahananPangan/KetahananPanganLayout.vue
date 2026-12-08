@@ -34,7 +34,7 @@ const logout = () => {
         <!-- Sidebar Putih Bersih (Clean White Theme) -->
         <aside 
             :class="[
-                'fixed inset-y-0 left-0 z-50 bg-white text-slate-700 flex flex-col transition-all duration-300 shadow-md border-r border-slate-200',
+                'fixed inset-y-0 left-0 z-50 bg-white text-slate-700 flex flex-col transition-all duration-300 shadow-md border-r border-slate-200 print:hidden',
                 isSidebarOpen ? 'w-64' : 'w-20',
                 isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
             ]"
@@ -408,12 +408,12 @@ const logout = () => {
         <!-- Main Content Area -->
         <div 
             :class="[
-                'flex-1 flex flex-col min-w-0 transition-all duration-300',
+                'flex-1 flex flex-col min-w-0 transition-all duration-300 print:pl-0',
                 isSidebarOpen ? 'lg:pl-64' : 'lg:pl-20'
             ]"
         >
             <!-- Topbar -->
-            <header class="h-16 bg-white border-b border-slate-200 sticky top-0 z-30 px-4 sm:px-6 flex items-center justify-between shadow-xs">
+            <header class="h-16 bg-white border-b border-slate-200 sticky top-0 z-30 px-4 sm:px-6 flex items-center justify-between shadow-xs print:hidden">
                 <div class="flex items-center gap-3">
                     <button 
                         @click="isMobileSidebarOpen = true" 

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import KetahananPanganLayout from '@/Layouts/KetahananPangan/KetahananPanganLayout.vue';
 import Chart from 'chart.js/auto';
@@ -21,6 +21,15 @@ const applyFilter = () => {
         start_date: startDate.value,
         end_date: endDate.value,
     }, { preserveState: true });
+};
+
+const pdfUrl = computed(() => route('kp.hewani.dashboard.pdf', {
+    start_date: startDate.value,
+    end_date: endDate.value,
+}));
+
+const printDashboard = () => {
+    window.print();
 };
 
 const formatRp = (val) => {
@@ -220,13 +229,20 @@ const executeResetSaldo = (target = 0) => {
 
 <template>
     <KetahananPanganLayout title="Dashboard Unit Hewani" :unit="unit" :user="user">
+        <!-- Print Header (khusus mode cetak browser) -->
+        <div class="hidden print:block mb-4 pb-3 border-b-2 border-emerald-700 text-center">
+            <h2 class="text-base font-bold text-slate-900 uppercase">BUMDES DAMMAR WULAN — DESA CIWUNI</h2>
+            <p class="text-xs font-semibold text-slate-700 uppercase">Dashboard Operasional &amp; Keuangan Unit Ketahanan Pangan (Hewani)</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Periode: {{ startDate }} s/d {{ endDate }}</p>
+        </div>
+
         <!-- Filter Date Bar -->
-        <div class="mb-6 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div class="mb-6 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4 print:hidden">
             <div>
                 <h3 class="text-sm font-semibold text-slate-800">Periode Monitoring</h3>
                 <p class="text-xs text-slate-500">Sesuaikan tanggal untuk merefresh statistik operasional dan keuangan</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <input 
                     type="date" 
                     v-model="startDate" 
@@ -240,11 +256,29 @@ const executeResetSaldo = (target = 0) => {
                 />
                 <button 
                     @click="applyFilter"
-                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
+                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                     <span class="material-symbols-outlined text-base">filter_alt</span>
                     Filter
                 </button>
+                <button 
+                    @click="printDashboard"
+                    type="button"
+                    class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                    title="Cetak tampilan dashboard"
+                >
+                    <span class="material-symbols-outlined text-base">print</span>
+                    Cetak
+                </button>
+                <a 
+                    :href="pdfUrl"
+                    target="_blank"
+                    class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors flex items-center gap-1.5"
+                    title="Unduh / pratinjau laporan dashboard dalam format PDF"
+                >
+                    <span class="material-symbols-outlined text-base">picture_as_pdf</span>
+                    Cetak PDF
+                </a>
             </div>
         </div>
 
@@ -501,6 +535,28 @@ const executeResetSaldo = (target = 0) => {
                 <div v-else class="text-center py-8 text-xs text-slate-400">
                     Belum ada transaksi penjualan yang tercatat.
                 </div>
+            </div>
+        </div>
+
+        <!-- Tanda Tangan Cetak (khusus mode cetak browser) -->
+        <div class="hidden print:grid grid-cols-3 text-center text-xs text-slate-700 mt-10 pt-6 border-t border-slate-200 gap-4">
+            <div>
+                <p>Mengetahui,</p>
+                <p class="font-bold mt-1">Direktur BUMDes Dammar Wulan</p>
+                <div class="h-16"></div>
+                <p class="font-bold underline">( ............................................ )</p>
+            </div>
+            <div>
+                <p>Mengetahui,</p>
+                <p class="font-bold mt-1">Bendahara BUMDes Dammar Wulan</p>
+                <div class="h-16"></div>
+                <p class="font-bold underline">( ............................................ )</p>
+            </div>
+            <div>
+                <p>Desa Ciwuni, {{ new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) }}</p>
+                <p class="font-bold mt-1">Manager Unit Ketahanan Pangan</p>
+                <div class="h-16"></div>
+                <p class="font-bold underline">( ............................................ )</p>
             </div>
         </div>
 

@@ -276,20 +276,25 @@
     </table>
 
     <!-- Tanda Tangan -->
-    <table class="footer-sign">
+    <table class="footer-sign" style="page-break-inside: avoid;">
         <tr>
             <td width="33%">
                 <p>Mengetahui,</p>
                 <p><strong>Direktur BUMDes Dammar Wulan</strong></p>
                 <br><br><br><br>
-                <p><strong>( .................................................. )</strong></p>
+                <p><strong>( ............................................ )</strong></p>
             </td>
-            <td width="34%"></td>
-            <td width="33%">
-                <p>Desa Ciwuni, {{ now()->translatedFormat('d F Y') }}</p>
-                <p><strong>Kepala Unit Perdagangan Besar</strong></p>
+            <td width="34%">
+                <p>Mengetahui,</p>
+                <p><strong>Bendahara BUMDes Dammar Wulan</strong></p>
                 <br><br><br><br>
-                <p><strong>( .................................................. )</strong></p>
+                <p><strong>( ............................................ )</strong></p>
+            </td>
+            <td width="33%">
+                <p>Desa Ciwuni, {{ now('Asia/Jakarta')->translatedFormat('d F Y') }}</p>
+                <p><strong>Manager Unit Perdagangan Besar</strong></p>
+                <br><br><br><br>
+                <p><strong>( ............................................ )</strong></p>
             </td>
         </tr>
     </table>

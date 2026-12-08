@@ -451,6 +451,7 @@ Route::middleware(['auth'])->prefix('unit/wifi')->group(function () {
 Route::middleware(['auth'])->prefix('unit/ketahanan-pangan/admin')->group(function () {
     // 1. Dashboard Utama / Hewani
     Route::get('/dashboard', [\App\Http\Controllers\KetahananPangan\KpHewaniDashboardController::class, 'index'])->name('kp.hewani.dashboard');
+    Route::get('/dashboard/pdf', [\App\Http\Controllers\KetahananPangan\KpHewaniDashboardController::class, 'exportPdf'])->name('kp.hewani.dashboard.pdf');
     Route::post('/dashboard/populasi', [\App\Http\Controllers\KetahananPangan\KpHewaniDashboardController::class, 'updatePopulasi'])->name('kp.hewani.populasi.update');
     Route::post('/dashboard/saldo-kas', [\App\Http\Controllers\KetahananPangan\KpHewaniDashboardController::class, 'updateSaldoKas'])->name('kp.hewani.saldo.update');
     Route::post('/dashboard/saldo-kas/reset', [\App\Http\Controllers\KetahananPangan\KpHewaniDashboardController::class, 'resetSaldoKas'])->name('kp.hewani.saldo.reset');
@@ -463,6 +464,7 @@ Route::middleware(['auth'])->prefix('unit/ketahanan-pangan/admin')->group(functi
 
     // 3. Logistik Pakan (Pemakaian & Pembelian)
     Route::get('/pakan', [\App\Http\Controllers\KetahananPangan\KpFeedController::class, 'index'])->name('kp.feed.index');
+    Route::get('/pakan/pdf', [\App\Http\Controllers\KetahananPangan\KpFeedController::class, 'exportPdf'])->name('kp.feed.pdf');
     Route::post('/pakan/pembelian', [\App\Http\Controllers\KetahananPangan\KpFeedController::class, 'storePurchase'])->name('kp.feed.purchase.store');
     Route::put('/pakan/pembelian/{id}', [\App\Http\Controllers\KetahananPangan\KpFeedController::class, 'updatePurchase'])->name('kp.feed.purchase.update');
     Route::delete('/pakan/pembelian/{id}', [\App\Http\Controllers\KetahananPangan\KpFeedController::class, 'destroyPurchase'])->name('kp.feed.purchase.destroy');
@@ -502,6 +504,7 @@ Route::middleware(['auth'])->prefix('unit/ketahanan-pangan/admin')->group(functi
 
     // 7. Laporan-laporan Hewani
     Route::get('/laporan/produksi', [\App\Http\Controllers\KetahananPangan\KpReportController::class, 'produksi'])->name('kp.report.produksi');
+    Route::get('/laporan/produksi/pdf', [\App\Http\Controllers\KetahananPangan\KpReportController::class, 'exportProduksiPdf'])->name('kp.report.produksi.pdf');
     Route::get('/laporan/penjualan', [\App\Http\Controllers\KetahananPangan\KpReportController::class, 'penjualan'])->name('kp.report.penjualan');
     Route::get('/laporan/arus-kas', [\App\Http\Controllers\KetahananPangan\KpReportController::class, 'arusKas'])->name('kp.report.arus-kas');
     Route::get('/laporan/laba-rugi', [\App\Http\Controllers\KetahananPangan\KpReportController::class, 'labaRugi'])->name('kp.report.laba-rugi');

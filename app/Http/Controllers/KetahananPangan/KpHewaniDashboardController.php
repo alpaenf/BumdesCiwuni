@@ -15,6 +15,7 @@ use App\Models\KetahananPangan\KpCashFlow;
 use App\Models\KetahananPangan\KpPartnerPurchase;
 use App\Models\LandingPageSetting;
 use App\Models\Unit;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -33,13 +34,10 @@ class KpHewaniDashboardController extends Controller
         return $unit;
     }
 
-    public function index(Request $request): Response
+    private function buildDashboardData(Request $request): array
     {
-        $unit = $this->authorizeUnit();
-        $user = Auth::user();
-
-        $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $endDate = $request->input('end_date', Carbon::now()->endOfMonth()->toDateString());
+        $startDate = $request->input('start_date', Carbon::now('Asia/Jakarta')->startOfMonth()->toDateString());
+        $endDate = $request->input('end_date', Carbon::now('Asia/Jakarta')->endOfMonth()->toDateString());
 
         // 1. Populasi Ayam terbaru (fallback dari setting jika belum ada pemakaian)
         $latestFeed = KpFeedUsage::orderByDesc('tanggal')->orderByDesc('id')->first();
@@ -74,7 +72,6 @@ class KpHewaniDashboardController extends Controller
         // Saldo Kas riil tersinkronisasi
         $realSaldo = KpCashFlow::syncAndRecalculate('hewani');
         $modalAwal = (float) LandingPageSetting::getByKey('kp_hewani_modal_awal', '0');
-        // Saldo kas aman (tidak minus membingungkan jika ada pengeluaran sampel tanpa modal awal)
         $saldoKas = max(0, $realSaldo);
 
         // Data Rekanan
@@ -88,7 +85,6 @@ class KpHewaniDashboardController extends Controller
         $startCarbon = Carbon::parse($startDate);
         $endCarbon = Carbon::parse($endDate);
 
-        // Jika rentang lebih dari 31 hari, batas maksimal 31 hari agar grafik tetap optimal
         if ($startCarbon->diffInDays($endCarbon) > 31) {
             $startCarbon = $endCarbon->copy()->subDays(30);
         }
@@ -99,10 +95,11 @@ class KpHewaniDashboardController extends Controller
             $chartDates->push($curr->toDateString());
             $curr->addDay();
         }
-        
-        // Data Grafik Harian Produksi & Penjualan
+
         $dailyTrends = $chartDates->map(function ($date) {
-            $prod = KpEggProduction::where('tanggal', $date)->first();
+            $prodKg = (float) KpEggProduction::where('tanggal', $date)->sum('produksi_kg');
+            $retak = (int) KpEggProduction::where('tanggal', $date)->sum('telur_retak_butir');
+            $rusak = (int) KpEggProduction::where('tanggal', $date)->sum('telur_rusak_butir');
             $salesKg = (float) KpEggSale::where('tanggal', $date)->sum('jumlah_kg');
             $salesRp = (float) KpEggSale::where('tanggal', $date)->sum('total_harga');
             $partnerKg = (float) KpPartnerPurchase::where('tanggal', $date)->sum('jumlah_kg');
@@ -110,25 +107,20 @@ class KpHewaniDashboardController extends Controller
             return [
                 'tanggal_raw' => $date,
                 'tanggal' => Carbon::parse($date)->format('d M'),
-                'produksi_kg' => $prod ? (float) $prod->produksi_kg : 0,
-                'retak' => $prod ? (int) $prod->telur_retak_butir : 0,
-                'rusak' => $prod ? (int) $prod->telur_rusak_butir : 0,
+                'produksi_kg' => $prodKg,
+                'retak' => $retak,
+                'rusak' => $rusak,
                 'penjualan_kg' => $salesKg,
                 'penjualan_rp' => $salesRp,
                 'rekanan_kg' => $partnerKg,
             ];
         });
 
-        // Recent Sales
         $recentSales = KpEggSale::orderByDesc('tanggal')->orderByDesc('id')->take(5)->get();
 
-        return Inertia::render('ketahanan pangan/Hewani/DashboardHewani', [
-            'unit' => $unit,
-            'user' => $user,
-            'filters' => [
-                'start_date' => $startDate,
-                'end_date' => $endDate,
-            ],
+        return [
+            'startDate' => $startDate,
+            'endDate' => $endDate,
             'stats' => [
                 'populasi_ayam' => $populasiAyam,
                 'stok_pakan_kg' => $stokPakanKg,
@@ -151,9 +143,44 @@ class KpHewaniDashboardController extends Controller
                 'sisa_stok_rekanan_kg' => $sisaStokRekanan,
                 'total_stok_gabungan_kg' => $stokTelurKg + $sisaStokRekanan,
             ],
-            'chartData' => $dailyTrends,
+            'dailyTrends' => $dailyTrends,
             'recentSales' => $recentSales,
+        ];
+    }
+
+    public function index(Request $request): Response
+    {
+        $unit = $this->authorizeUnit();
+        $user = Auth::user();
+        $data = $this->buildDashboardData($request);
+
+        return Inertia::render('ketahanan pangan/Hewani/DashboardHewani', [
+            'unit' => $unit,
+            'user' => $user,
+            'filters' => [
+                'start_date' => $data['startDate'],
+                'end_date' => $data['endDate'],
+            ],
+            'stats' => $data['stats'],
+            'chartData' => $data['dailyTrends'],
+            'recentSales' => $data['recentSales'],
         ]);
+    }
+
+    public function exportPdf(Request $request)
+    {
+        $unit = $this->authorizeUnit();
+        $data = $this->buildDashboardData($request);
+
+        $pdf = Pdf::loadView('ketahanan_pangan.dashboard_pdf', [
+            'unit' => $unit,
+            'startDate' => $data['startDate'],
+            'endDate' => $data['endDate'],
+            'stats' => $data['stats'],
+            'dailyTrends' => $data['dailyTrends'],
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->stream('dashboard-ketahanan-pangan-' . $data['startDate'] . '-sd-' . $data['endDate'] . '.pdf');
     }
 
     public function updatePopulasi(Request $request)

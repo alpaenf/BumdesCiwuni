@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import KetahananPanganLayout from '@/Layouts/KetahananPangan/KetahananPanganLayout.vue';
 
@@ -35,8 +35,23 @@ const form = ref({
 });
 
 const kategoriOptions = {
-    tetap: ['Biaya Sewa', 'Biaya Pajak', 'Biaya Tenaga Kerja', 'Biaya Penyusutan Bibit Ayam'],
+    tetap: ['Biaya Sewa Kandang', 'Biaya Penyusutan Ayam', 'Biaya Pajak', 'Biaya Tenaga Kerja'],
     variabel: ['Biaya Bahan Baku Pakan', 'Biaya Vaksin dan Obat', 'Biaya Operasional', 'Biaya Promosi Penjualan', 'Biaya Lain-Lain']
+};
+
+const availableKategoriOptions = computed(() => {
+    const list = kategoriOptions[form.value.jenis_biaya] || [];
+    if (form.value.kategori_biaya && !list.includes(form.value.kategori_biaya)) {
+        return [form.value.kategori_biaya, ...list];
+    }
+    return list;
+});
+
+const onJenisBiayaChange = () => {
+    const list = kategoriOptions[form.value.jenis_biaya] || [];
+    if (list.length > 0 && !list.includes(form.value.kategori_biaya)) {
+        form.value.kategori_biaya = list[0];
+    }
 };
 
 const openCreateModal = () => {
@@ -93,7 +108,7 @@ const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
             <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
                 <p class="text-xs font-medium text-slate-500">Biaya Tetap (Fixed Cost)</p>
                 <h4 class="text-2xl font-bold text-slate-800 mt-1">{{ formatRp(summary.total_tetap) }}</h4>
-                <p class="mt-2 text-[11px] text-slate-400">Tenaga kerja, sewa, pajak, penyusutan bibit</p>
+                <p class="mt-2 text-[11px] text-slate-400">Sewa kandang, penyusutan ayam, tenaga kerja, pajak</p>
             </div>
 
             <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
@@ -239,7 +254,7 @@ const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis Biaya</label>
-                            <select v-model="form.jenis_biaya" class="w-full text-xs rounded-xl border-slate-200">
+                            <select v-model="form.jenis_biaya" @change="onJenisBiayaChange" class="w-full text-xs rounded-xl border-slate-200">
                                 <option value="variabel">Biaya Variabel</option>
                                 <option value="tetap">Biaya Tetap</option>
                             </select>
@@ -247,7 +262,7 @@ const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori Biaya</label>
                             <select v-model="form.kategori_biaya" class="w-full text-xs rounded-xl border-slate-200">
-                                <option v-for="cat in kategoriOptions[form.jenis_biaya]" :key="cat" :value="cat">{{ cat }}</option>
+                                <option v-for="cat in availableKategoriOptions" :key="cat" :value="cat">{{ cat }}</option>
                             </select>
                         </div>
                     </div>
