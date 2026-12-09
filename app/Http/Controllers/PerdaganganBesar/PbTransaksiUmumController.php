@@ -7,6 +7,7 @@ use App\Models\PerdaganganBesar\PbKas;
 use App\Models\PerdaganganBesar\PbNasabahLakuPandai;
 use App\Models\PerdaganganBesar\PbTransaksiUmum;
 use App\Models\Unit;
+use App\Support\TransactionNumberGenerator;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -192,8 +193,7 @@ class PbTransaksiUmumController extends Controller
             };
 
             $dateClean = str_replace('-', '', $validated['tanggal']);
-            $countToday = PbTransaksiUmum::where('tanggal', $validated['tanggal'])->count() + 1;
-            $nomorTransaksi = sprintf('%s%s-%04d', $prefix, $dateClean, $countToday);
+            $nomorTransaksi = TransactionNumberGenerator::next(PbTransaksiUmum::class, "{$prefix}{$dateClean}-", 4);
 
             $pokok = (float)$validated['biaya_pokok'];
             $admin = (float)($validated['biaya_admin'] ?? 0);

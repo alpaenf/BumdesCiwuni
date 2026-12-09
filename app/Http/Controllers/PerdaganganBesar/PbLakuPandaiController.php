@@ -7,6 +7,7 @@ use App\Models\PerdaganganBesar\PbKas;
 use App\Models\PerdaganganBesar\PbNasabahLakuPandai;
 use App\Models\PerdaganganBesar\PbTransaksiLakuPandai;
 use App\Models\Unit;
+use App\Support\TransactionNumberGenerator;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -200,10 +201,9 @@ class PbLakuPandaiController extends Controller
                 ? trim($validated['nama_admin']) 
                 : ($user ? $user->nama : 'Admin');
 
-            // Auto Generate Nomor Transaksi: LP-YYYYMMDD-XXXX
+            // Auto Generate Nomor Transaksi: LP-YYYYMMDD-XXXX (termasuk cek data soft-deleted agar tidak bentrok unique key)
             $dateClean = str_replace('-', '', $validated['tanggal']);
-            $countToday = PbTransaksiLakuPandai::where('tanggal', $validated['tanggal'])->count() + 1;
-            $nomorTransaksi = sprintf('LP-%s-%04d', $dateClean, $countToday);
+            $nomorTransaksi = TransactionNumberGenerator::next(PbTransaksiLakuPandai::class, "LP-{$dateClean}-", 4);
 
             // Hitung Pendapatan Jasa
             $hargaAgen = (float)($validated['harga_agen'] ?? 0);

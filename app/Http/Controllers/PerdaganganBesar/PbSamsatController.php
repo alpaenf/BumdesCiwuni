@@ -8,6 +8,7 @@ use App\Models\PerdaganganBesar\PbNasabahLakuPandai;
 use App\Models\PerdaganganBesar\PbTransaksiSamsat;
 use App\Models\PerdaganganBesar\PbWajibPajakSamsat;
 use App\Models\Unit;
+use App\Support\TransactionNumberGenerator;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -209,10 +210,9 @@ class PbSamsatController extends Controller
                 ? trim($validated['nama_admin']) 
                 : ($user ? $user->nama : 'Admin');
 
-            // Auto Generate Nomor Transaksi: TRX-PKB-YYYYMMDD-XXXX
+            // Auto Generate Nomor Transaksi: TRX-PKB-YYYYMMDD-XXXX (termasuk cek data soft-deleted)
             $dateClean = str_replace('-', '', $validated['tanggal']);
-            $countToday = PbTransaksiSamsat::where('tanggal', $validated['tanggal'])->count() + 1;
-            $nomorTransaksi = sprintf('TRX-PKB-%s-%04d', $dateClean, $countToday);
+            $nomorTransaksi = TransactionNumberGenerator::next(PbTransaksiSamsat::class, "TRX-PKB-{$dateClean}-", 4);
 
             $nomPajak = (float)$validated['nominal_pajak'];
             $dendaPajak = (float)($validated['denda_pajak'] ?? 0);

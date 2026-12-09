@@ -8,6 +8,7 @@ use App\Models\PerdaganganBesar\PbNasabahLakuPandai;
 use App\Models\PerdaganganBesar\PbTransaksiPbb;
 use App\Models\PerdaganganBesar\PbWajibPajakPbb;
 use App\Models\Unit;
+use App\Support\TransactionNumberGenerator;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -203,10 +204,9 @@ class PbPbbController extends Controller
                 ? trim($validated['nama_admin']) 
                 : ($user ? $user->nama : 'Admin');
 
-            // Auto Generate: TRX-PBB-YYYYMMDD-XXXX
+            // Auto Generate: TRX-PBB-YYYYMMDD-XXXX (termasuk cek data soft-deleted)
             $dateClean = str_replace('-', '', $validated['tanggal']);
-            $countToday = PbTransaksiPbb::where('tanggal', $validated['tanggal'])->count() + 1;
-            $nomorTransaksi = sprintf('TRX-PBB-%s-%04d', $dateClean, $countToday);
+            $nomorTransaksi = TransactionNumberGenerator::next(PbTransaksiPbb::class, "TRX-PBB-{$dateClean}-", 4);
 
             $nomPokok = (float)$validated['nominal_pokok'];
             $biayaAdmin = (float)($validated['biaya_admin'] ?? 0);
