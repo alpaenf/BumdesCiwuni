@@ -31,6 +31,8 @@ class AppServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom([
             database_path('migrations/wifi'),
             database_path('migrations/perdagangan'),
+            database_path('migrations/executive'),
+            database_path('migrations/finance'),
         ]);
 
         // Polyfill MySQL specific functions for SQLite environments

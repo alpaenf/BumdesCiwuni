@@ -6,6 +6,7 @@ use App\Models\Finance\AccInventory;
 use App\Models\Finance\AccOpeningBalance;
 use App\Models\Finance\AccTransaction;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class AccountingDashboardSyncService
 {
@@ -24,6 +25,21 @@ class AccountingDashboardSyncService
         $startDate = $periodMeta['start_date'];
         $endDate = $periodMeta['end_date'];
         $tahun = (int) $periodMeta['year'];
+
+        $requiredTables = [
+            'acc_accounts',
+            'acc_categories',
+            'acc_cash_accounts',
+            'acc_transactions',
+            'acc_pad_policies',
+            'acc_opening_balances',
+            'acc_inventories',
+        ];
+        foreach ($requiredTables as $tbl) {
+            if (!Schema::hasTable($tbl)) {
+                return $this->emptyFallback($periodMeta, $unitFinancialRows, $consolidatedSummary, $tbl);
+            }
+        }
 
         $bku = $this->ledgerService->buildGeneralCashBook(Request::create('/exec-bku', 'GET', [
             'tahun' => $tahun,
@@ -197,6 +213,84 @@ class AccountingDashboardSyncService
             'unit_reconciliation' => $unitReconciliation,
             'opening_unverified_count' => $unverifiedOpeningCount,
             'warnings' => $warnings,
+        ];
+    }
+
+    private function emptyFallback(array $periodMeta, array $unitFinancialRows, array $consolidatedSummary, string $missingTable): array
+    {
+        $tahun = (int) $periodMeta['year'];
+        $unitReconciliation = [];
+        foreach ($unitFinancialRows as $uRow) {
+            $opPendapatan = (float) ($uRow['pendapatan'] ?? 0.0);
+            $opPengeluaran = $uRow['pengeluaran'] !== null ? (float) $uRow['pengeluaran'] : null;
+            $unitReconciliation[] = [
+                'nama' => $uRow['nama'],
+                'slug' => $uRow['slug'],
+                'operasional_pendapatan' => round($opPendapatan, 2),
+                'akuntansi_pendapatan' => 0.0,
+                'selisih_pendapatan' => round($opPendapatan, 2),
+                'operasional_pengeluaran' => $opPengeluaran !== null ? round($opPengeluaran, 2) : null,
+                'akuntansi_pengeluaran' => 0.0,
+                'selisih_pengeluaran' => $opPengeluaran !== null ? round($opPengeluaran, 2) : null,
+                'belum_tersinkron' => 0,
+                'sudah_tersinkron' => 0,
+            ];
+        }
+
+        return [
+            'period_label' => $periodMeta['label'],
+            'bku' => [
+                'saldo_awal' => 0.0,
+                'pemasukan' => 0.0,
+                'pengeluaran' => 0.0,
+                'saldo_akhir' => 0.0,
+                'kas_tunai_awal' => 0.0,
+                'bank_awal' => 0.0,
+            ],
+            'laba_rugi_periode' => [
+                'pendapatan_usaha' => 0.0,
+                'pengeluaran_usaha' => 0.0,
+                'laba_kotor' => 0.0,
+                'alokasi_pad' => 0.0,
+                'laba_bersih_ditahan' => 0.0,
+            ],
+            'posisi_keuangan_tahun' => [
+                'tahun' => $tahun,
+                'kas_tunai' => 0.0,
+                'rekening_bank' => 0.0,
+                'piutang_akuntansi' => 0.0,
+                'total_kewajiban' => 0.0,
+                'kewajiban_pad_belum_disetor' => 0.0,
+                'total_aktiva' => 0.0,
+                'total_ekuitas' => 0.0,
+                'selisih_neraca' => 0.0,
+                'is_seimbang' => true,
+            ],
+            'piutang_kewajiban_operasional' => [
+                'piutang_unit' => $consolidatedSummary['totalPiutangUsaha'] ?? 0,
+                'kewajiban_unit' => $consolidatedSummary['totalUtangDanKewajiban'] ?? 0,
+                'saldo_kas_unit_kp_pb' => $consolidatedSummary['totalKasDanBankTercatat'] ?? null,
+            ],
+            'inventaris' => [
+                'aset_tetap_nilai' => 0.0,
+                'perlengkapan_nilai' => 0.0,
+                'persediaan_nilai' => 0.0,
+                'total_item_aktif' => 0,
+            ],
+            'sync_preview' => [
+                'belum_tersinkron' => 0,
+                'sudah_tersinkron' => 0,
+                'per_unit' => [],
+            ],
+            'unit_reconciliation' => $unitReconciliation,
+            'opening_unverified_count' => 0,
+            'warnings' => [
+                [
+                    'tingkat' => 'peringatan',
+                    'judul' => 'Tabel Modul Pembukuan Belum Dimigrasi di Server',
+                    'pesan' => "Tabel '{$missingTable}' belum tersedia di database. Jalankan 'php artisan migrate --force' pada server hosting agar modul pembukuan & akuntansi aktif sepenuhnya.",
+                ],
+            ],
         ];
     }
 }
