@@ -31,6 +31,21 @@ const portalNav = [
     { name: 'Administrasi BUMDes', route: 'portal.exec.admin', icon: 'fact_check' },
     { name: 'Monitoring & Evaluasi', route: 'portal.exec.evaluation', icon: 'analytics' },
 ];
+
+const unitDashboardNav = [
+    { name: 'Dashboard Simpan Pinjam', slug: 'simpan-pinjam', icon: 'savings' },
+    { name: 'Dashboard Unit WiFi', slug: 'wifi', icon: 'wifi' },
+    { name: 'Dashboard Ketahanan Pangan', slug: 'ketahanan-pangan', icon: 'agriculture' },
+    { name: 'Dashboard Perdagangan Besar', slug: 'perdagangan-besar', icon: 'local_shipping' },
+];
+
+const isUnitDashboardActive = (slug) => {
+    try {
+        return route().current('portal.exec.unit-dashboard', { slug });
+    } catch {
+        return false;
+    }
+};
 </script>
 
 <template>
@@ -84,6 +99,24 @@ const portalNav = [
                         <span class="material-symbols-outlined text-[18px]" :style="{ fontVariationSettings: route().current(item.route) ? '\'FILL\' 1' : '\'FILL\' 0' }">{{ item.icon }}</span>
                         <span>{{ item.name }}</span>
                     </NavLink>
+                </div>
+
+                <!-- Dashboard Per Unit Section -->
+                <div class="mt-4 px-3">
+                    <p class="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--color-secondary)]">Dashboard Per Unit</p>
+                    <Link
+                        v-for="item in unitDashboardNav"
+                        :key="item.slug"
+                        :href="route('portal.exec.unit-dashboard', { slug: item.slug })"
+                        class="relative mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all"
+                        :class="isUnitDashboardActive(item.slug)
+                            ? 'bg-blue-600 text-white font-semibold shadow-sm'
+                            : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'"
+                        @click="showingSidebar = false"
+                    >
+                        <span class="material-symbols-outlined text-[18px]" :style="{ fontVariationSettings: isUnitDashboardActive(item.slug) ? '\'FILL\' 1' : '\'FILL\' 0' }">{{ item.icon }}</span>
+                        <span class="truncate">{{ item.name }}</span>
+                    </Link>
                 </div>
 
                 <!-- CMS Section -->

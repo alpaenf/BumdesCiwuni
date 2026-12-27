@@ -124,16 +124,28 @@ const kpCard = computed(() => props.unitCards.find((u) => u.slug === 'ketahanan-
 const pbCard = computed(() => props.unitCards.find((u) => u.slug === 'perdagangan-besar') || null);
 
 const spLabels = computed(() => (props.unitSeries?.simpan_pinjam || []).map((r) => r.bulan));
-const spValues = computed(() => (props.unitSeries?.simpan_pinjam || []).map((r) => Number(r.pendapatan || 0)));
+const spValues = computed(() => (props.unitSeries?.simpan_pinjam || []).map((r) => Number(r.setor || 0)));
+const spSecondaryValues = computed(() => (props.unitSeries?.simpan_pinjam || []).map((r) => Number(r.tarik || 0)));
 
 const wifiLabels = computed(() => (props.unitSeries?.wifi || []).map((r) => r.bulan));
-const wifiValues = computed(() => (props.unitSeries?.wifi || []).map((r) => Number(r.pendapatan || 0)));
+const wifiValues = computed(() => (props.unitSeries?.wifi || []).map((r) => Number(r.bruto || 0)));
+const wifiSecondaryValues = computed(() => (props.unitSeries?.wifi || []).map((r) => Number(r.hak_provider || 0)));
 
 const kpLabels = computed(() => (props.unitSeries?.ketahanan_pangan || []).map((r) => r.bulan));
 const kpValues = computed(() => (props.unitSeries?.ketahanan_pangan || []).map((r) => Number(r.pendapatan || 0)));
+const kpSecondaryValues = computed(() => (props.unitSeries?.ketahanan_pangan || []).map((r) => Number(r.pengeluaran || 0)));
 
 const pbLabels = computed(() => (props.unitSeries?.perdagangan_besar || []).map((r) => r.bulan));
 const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map((r) => Number(r.pendapatan || 0)));
+const pbSecondaryValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map((r) => Number(r.pengeluaran || 0)));
+
+const unitTabs = [
+    { slug: 'all', label: 'Semua Unit (Eksekutif)', icon: 'monitoring' },
+    { slug: 'simpan-pinjam', label: 'Simpan Pinjam', icon: 'savings' },
+    { slug: 'wifi', label: 'Unit WiFi', icon: 'wifi' },
+    { slug: 'ketahanan-pangan', label: 'Ketahanan Pangan', icon: 'agriculture' },
+    { slug: 'perdagangan-besar', label: 'Perdagangan Besar', icon: 'local_shipping' },
+];
 </script>
 
 <template>
@@ -143,6 +155,26 @@ const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map(
         <template #header>Dashboard Eksekutif</template>
 
         <div class="space-y-8">
+            <!-- Unit Switcher Tab Bar (seperti navigasi tab PAMSIMAS) -->
+            <nav aria-label="Navigasi Dashboard Per Unit" class="rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    <Link
+                        v-for="tab in unitTabs"
+                        :key="tab.slug"
+                        :href="tab.slug === 'all'
+                            ? route('portal.exec.dashboard', currentFilterParams)
+                            : route('portal.exec.unit-dashboard', { slug: tab.slug, ...currentFilterParams })"
+                        class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        :class="tab.slug === 'all'
+                            ? 'bg-blue-700 text-white shadow-xs'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                    >
+                        <span class="material-symbols-outlined text-[17px]" aria-hidden="true">{{ tab.icon }}</span>
+                        <span>{{ tab.label }}</span>
+                    </Link>
+                </div>
+            </nav>
+
             <!-- 1. Header & Filter Periode -->
             <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -463,13 +495,21 @@ const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map(
                                         <p class="text-xs text-slate-600">Keuangan Mikro, Tabungan &amp; Pinjaman</p>
                                     </div>
                                 </div>
-                                <a
-                                    :href="spCard.dashboard_url"
-                                    class="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                                >
-                                    <span>Buka Unit</span>
-                                    <span class="material-symbols-outlined text-sm" aria-hidden="true">open_in_new</span>
-                                </a>
+                                <div class="flex items-center gap-1.5">
+                                    <Link
+                                        :href="route('portal.exec.unit-dashboard', { slug: 'simpan-pinjam', ...currentFilterParams })"
+                                        class="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                                    >
+                                        <span>Dashboard</span>
+                                    </Link>
+                                    <a
+                                        :href="spCard.dashboard_url"
+                                        class="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                                    >
+                                        <span>Buka Unit</span>
+                                        <span class="material-symbols-outlined text-sm" aria-hidden="true">open_in_new</span>
+                                    </a>
+                                </div>
                             </div>
 
                             <template v-if="spCard.data_available">
@@ -506,12 +546,15 @@ const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map(
                                         <LoanStatusChart :data="loanStats" />
                                     </div>
                                     <div>
-                                        <p class="mb-2 text-xs font-semibold text-slate-700">Tren Pendapatan Bunga &amp; Admin (6 Bln)</p>
+                                        <p class="mb-2 text-xs font-semibold text-slate-700">Grafik Keuangan Bulanan (6 Bln)</p>
                                         <UnitPerformanceCardChart
                                             :labels="spLabels"
                                             :values="spValues"
-                                            series-label="Pendapatan SP"
-                                            stroke-color="#1e3a8a"
+                                            series-label="Setoran Tabungan"
+                                            stroke-color="rgb(37, 99, 235)"
+                                            :secondary-values="spSecondaryValues"
+                                            secondary-label="Penarikan Tabungan"
+                                            secondary-color="rgb(220, 38, 38)"
                                         />
                                         <div class="mt-2 grid grid-cols-2 gap-2 text-[11px]">
                                             <span class="rounded bg-amber-50 px-2 py-1 font-semibold text-amber-800">
@@ -549,13 +592,21 @@ const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map(
                                         <p class="text-xs text-slate-600">Layanan Internet Desa &amp; Kemitraan Provider</p>
                                     </div>
                                 </div>
-                                <a
-                                    :href="wifiCard.dashboard_url"
-                                    class="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                                >
-                                    <span>Buka Unit</span>
-                                    <span class="material-symbols-outlined text-sm" aria-hidden="true">open_in_new</span>
-                                </a>
+                                <div class="flex items-center gap-1.5">
+                                    <Link
+                                        :href="route('portal.exec.unit-dashboard', { slug: 'wifi', ...currentFilterParams })"
+                                        class="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                                    >
+                                        <span>Dashboard</span>
+                                    </Link>
+                                    <a
+                                        :href="wifiCard.dashboard_url"
+                                        class="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                                    >
+                                        <span>Buka Unit</span>
+                                        <span class="material-symbols-outlined text-sm" aria-hidden="true">open_in_new</span>
+                                    </a>
+                                </div>
                             </div>
 
                             <template v-if="wifiCard.data_available">
@@ -588,14 +639,17 @@ const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map(
 
                                 <div class="pt-1">
                                     <div class="mb-2 flex items-center justify-between text-xs">
-                                        <span class="font-semibold text-slate-700">Tren Pendapatan Hak BUMDes WiFi (6 Bln)</span>
+                                        <span class="font-semibold text-slate-700">Grafik Keuangan Bulanan WiFi (6 Bln)</span>
                                         <span class="text-slate-600">Estimasi tagihan tertunggak: <strong class="font-mono">{{ formatCurrency(wifiCard.metrics.estimasi_tagihan_belum_bayar) }}</strong></span>
                                     </div>
                                     <UnitPerformanceCardChart
                                         :labels="wifiLabels"
                                         :values="wifiValues"
-                                        series-label="Hak BUMDes WiFi"
-                                        stroke-color="#2563eb"
+                                        series-label="Pembayaran Bruto"
+                                        stroke-color="rgb(37, 99, 235)"
+                                        :secondary-values="wifiSecondaryValues"
+                                        secondary-label="Hak Provider"
+                                        secondary-color="rgb(220, 38, 38)"
                                     />
                                 </div>
                             </template>
@@ -624,13 +678,21 @@ const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map(
                                         <p class="text-xs text-slate-600">Sub-unit Hewani (Telur) &amp; Nabati (Panen Tani)</p>
                                     </div>
                                 </div>
-                                <a
-                                    :href="kpCard.dashboard_url"
-                                    class="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                                >
-                                    <span>Buka Unit</span>
-                                    <span class="material-symbols-outlined text-sm" aria-hidden="true">open_in_new</span>
-                                </a>
+                                <div class="flex items-center gap-1.5">
+                                    <Link
+                                        :href="route('portal.exec.unit-dashboard', { slug: 'ketahanan-pangan', ...currentFilterParams })"
+                                        class="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                                    >
+                                        <span>Dashboard</span>
+                                    </Link>
+                                    <a
+                                        :href="kpCard.dashboard_url"
+                                        class="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                                    >
+                                        <span>Buka Unit</span>
+                                        <span class="material-symbols-outlined text-sm" aria-hidden="true">open_in_new</span>
+                                    </a>
+                                </div>
                             </div>
 
                             <template v-if="kpCard.data_available">
@@ -672,14 +734,17 @@ const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map(
 
                                 <div class="pt-1">
                                     <div class="mb-2 flex items-center justify-between text-xs">
-                                        <span class="font-semibold text-slate-700">Tren Pendapatan Ketahanan Pangan (6 Bln)</span>
+                                        <span class="font-semibold text-slate-700">Grafik Keuangan Bulanan Ketahanan Pangan (6 Bln)</span>
                                         <span class="text-slate-600">Saldo kas: <strong class="font-mono">{{ formatCurrency(kpCard.saldo_kas) }}</strong></span>
                                     </div>
                                     <UnitPerformanceCardChart
                                         :labels="kpLabels"
                                         :values="kpValues"
-                                        series-label="Pendapatan Ketahanan Pangan"
-                                        stroke-color="#15803d"
+                                        series-label="Pendapatan"
+                                        stroke-color="rgb(37, 99, 235)"
+                                        :secondary-values="kpSecondaryValues"
+                                        secondary-label="Pengeluaran"
+                                        secondary-color="rgb(220, 38, 38)"
                                     />
                                 </div>
                             </template>
@@ -708,13 +773,21 @@ const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map(
                                         <p class="text-xs text-slate-600">Laku Pandai, Samsat, Pajak PBB &amp; PPOB</p>
                                     </div>
                                 </div>
-                                <a
-                                    :href="pbCard.dashboard_url"
-                                    class="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                                >
-                                    <span>Buka Unit</span>
-                                    <span class="material-symbols-outlined text-sm" aria-hidden="true">open_in_new</span>
-                                </a>
+                                <div class="flex items-center gap-1.5">
+                                    <Link
+                                        :href="route('portal.exec.unit-dashboard', { slug: 'perdagangan-besar', ...currentFilterParams })"
+                                        class="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                                    >
+                                        <span>Dashboard</span>
+                                    </Link>
+                                    <a
+                                        :href="pbCard.dashboard_url"
+                                        class="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                                    >
+                                        <span>Buka Unit</span>
+                                        <span class="material-symbols-outlined text-sm" aria-hidden="true">open_in_new</span>
+                                    </a>
+                                </div>
                             </div>
 
                             <template v-if="pbCard.data_available">
@@ -751,12 +824,15 @@ const pbValues = computed(() => (props.unitSeries?.perdagangan_besar || []).map(
                                 </div>
 
                                 <div class="pt-1">
-                                    <p class="mb-2 text-xs font-semibold text-slate-700">Tren Pendapatan Jasa &amp; Komisi (6 Bln)</p>
+                                    <p class="mb-2 text-xs font-semibold text-slate-700">Grafik Keuangan Bulanan Perdagangan Besar (6 Bln)</p>
                                     <UnitPerformanceCardChart
                                         :labels="pbLabels"
                                         :values="pbValues"
-                                        series-label="Pendapatan Jasa PB"
-                                        stroke-color="#0f766e"
+                                        series-label="Pendapatan Jasa"
+                                        stroke-color="rgb(37, 99, 235)"
+                                        :secondary-values="pbSecondaryValues"
+                                        secondary-label="Biaya Operasional"
+                                        secondary-color="rgb(220, 38, 38)"
                                     />
                                 </div>
                             </template>

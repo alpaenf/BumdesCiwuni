@@ -91,6 +91,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('portal')->group(function () {
 // Executive Dashboard, Consolidated Finance & Administration (admin + admin_unit + manager + manager_pusat)
 Route::middleware(['auth', 'role:admin_unit,manager,manager_pusat'])->group(function () {
     Route::get('/portal/dashboard', [ExecDashboardController::class, 'index'])->name('portal.exec.dashboard');
+    Route::get('/portal/dashboard/unit/{slug}', [ExecDashboardController::class, 'unitDashboard'])
+        ->whereIn('slug', ['simpan-pinjam', 'wifi', 'ketahanan-pangan', 'perdagangan-besar'])
+        ->name('portal.exec.unit-dashboard');
     Route::get('/portal/keuangan', [ExecFinanceController::class, 'index'])->name('portal.exec.finance');
     Route::get('/portal/keuangan/export/pdf', [ExecFinanceController::class, 'exportPdf'])->name('portal.exec.finance.pdf');
     Route::get('/portal/keuangan/export/excel', [ExecFinanceController::class, 'exportExcel'])->name('portal.exec.finance.excel');
