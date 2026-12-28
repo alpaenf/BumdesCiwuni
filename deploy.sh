@@ -61,6 +61,10 @@ cp -r public/* "$PUBLIC_HTML_PATH/"
 # Salin atau Buat .htaccess standard Laravel
 echo "📝 Menyalin/Membuat .htaccess di public_html pengarah route..."
 cat > "$PUBLIC_HTML_PATH/.htaccess" << 'EOF'
+<IfModule mod_mime.c>
+    AddType application/javascript .mjs
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

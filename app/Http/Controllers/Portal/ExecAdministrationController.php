@@ -10,10 +10,13 @@ use App\Models\Executive\BumdesMonitoringPeriod;
 use App\Services\DocumentCompressionService;
 use App\Services\Executive\AdministrationInstrumentService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -214,6 +217,118 @@ class ExecAdministrationController extends Controller
         ]);
 
         return back()->with('success', 'Dokumen administrasi berhasil diunggah ke penyimpanan privat.');
+    }
+
+    public function uploadDocumentChunk(Request $request, BumdesMonitoringPeriod $period): JsonResponse
+    {
+        $meta = $request->validate([
+            'upload_id' => ['required', 'uuid'],
+            'chunk_index' => ['required', 'integer', 'min:0'],
+            'total_chunks' => ['required', 'integer', 'min:1', 'max:50'],
+            'original_name' => ['required', 'string', 'max:255'],
+            'mime_type' => ['nullable', 'string', 'max:150'],
+            'chunk' => ['required', 'file', 'max:2048'],
+        ]);
+
+        $chunkIndex = (int) $meta['chunk_index'];
+        $totalChunks = (int) $meta['total_chunks'];
+        if ($chunkIndex >= $totalChunks) {
+            return response()->json(['message' => 'Indeks potongan file tidak valid.'], 422);
+        }
+
+        $ext = strtolower(pathinfo($meta['original_name'], PATHINFO_EXTENSION));
+        $allowedExt = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx', 'xls', 'xlsx'];
+        if (!in_array($ext, $allowedExt, true)) {
+            return response()->json(['message' => 'Format file harus PDF, JPG, PNG, WEBP, DOC/DOCX, atau XLS/XLSX.'], 422);
+        }
+
+        $chunkDir = 'upload-chunks/' . Auth::id() . '/' . $meta['upload_id'];
+        Storage::disk('local')->putFileAs($chunkDir, $request->file('chunk'), "chunk_{$chunkIndex}");
+
+        if ($chunkIndex < $totalChunks - 1) {
+            return response()->json([
+                'status' => 'chunk_received',
+                'chunk_index' => $chunkIndex,
+            ]);
+        }
+
+        $validated = $request->validate([
+            'judul_dokumen' => ['required', 'string', 'max:255'],
+            'kategori' => ['required', Rule::in(['legalitas', 'administrasi_umum', 'keuangan', 'usaha', 'sdm', 'pemeringkatan', 'lainnya'])],
+            'admin_item_id' => ['nullable', 'exists:bumdes_admin_items,id'],
+            'status_verifikasi' => ['nullable', Rule::in(AdministrationInstrumentService::STATUS_VERIFIKASI)],
+            'catatan' => ['nullable', 'string'],
+        ]);
+
+        $disk = Storage::disk('local');
+        $tempRelative = $chunkDir . '/assembled.' . $ext;
+        $tempFullPath = $disk->path($tempRelative);
+        $outHandle = @fopen($tempFullPath, 'wb');
+        if (!$outHandle) {
+            $disk->deleteDirectory($chunkDir);
+            return response()->json(['message' => 'Gagal menggabungkan potongan file di server.'], 500);
+        }
+
+        $totalSize = 0;
+        $maxBytes = 25 * 1024 * 1024;
+        try {
+            for ($i = 0; $i < $totalChunks; $i++) {
+                $chunkRel = $chunkDir . "/chunk_{$i}";
+                if (!$disk->exists($chunkRel)) {
+                    fclose($outHandle);
+                    $disk->deleteDirectory($chunkDir);
+                    return response()->json(['message' => 'Potongan file tidak lengkap. Silakan ulangi unggahan.'], 422);
+                }
+
+                $chunkPath = $disk->path($chunkRel);
+                $totalSize += filesize($chunkPath);
+                if ($totalSize > $maxBytes) {
+                    fclose($outHandle);
+                    $disk->deleteDirectory($chunkDir);
+                    return response()->json(['message' => 'Ukuran file melebihi batas maksimum 25 MB.'], 422);
+                }
+
+                $inHandle = fopen($chunkPath, 'rb');
+                stream_copy_to_stream($inHandle, $outHandle);
+                fclose($inHandle);
+            }
+        } finally {
+            if (is_resource($outHandle)) {
+                fclose($outHandle);
+            }
+        }
+
+        $uploadedFile = new UploadedFile(
+            $tempFullPath,
+            basename($meta['original_name']),
+            $meta['mime_type'] ?: 'application/octet-stream',
+            UPLOAD_ERR_OK,
+            true
+        );
+
+        $stored = app(DocumentCompressionService::class)->storeCompressed($uploadedFile, 'bumdes-administrasi', 'local');
+        $disk->deleteDirectory($chunkDir);
+
+        BumdesAdminDocument::create([
+            'monitoring_period_id' => $period->id,
+            'admin_item_id' => $validated['admin_item_id'] ?? null,
+            'judul_dokumen' => $validated['judul_dokumen'],
+            'kategori' => $validated['kategori'],
+            'file_path' => $stored['path'],
+            'original_name' => $stored['original_name'],
+            'mime_type' => $stored['mime_type'],
+            'file_size' => $stored['file_size'],
+            'status_verifikasi' => $validated['status_verifikasi'] ?? 'Menunggu Verifikasi',
+            'catatan' => $validated['catatan'] ?? null,
+            'uploaded_by' => Auth::id(),
+        ]);
+
+        session()->flash('success', 'Dokumen administrasi berhasil diunggah ke penyimpanan privat.');
+
+        return response()->json([
+            'status' => 'completed',
+            'message' => 'Dokumen administrasi berhasil diunggah ke penyimpanan privat.',
+        ]);
     }
 
     public function updateDocumentStatus(Request $request, BumdesAdminDocument $document): RedirectResponse

@@ -105,6 +105,7 @@ Route::middleware(['auth', 'role:admin_unit,manager,manager_pusat'])->group(func
     Route::put('/portal/administrasi/periode/{period}/skor', [ExecAdministrationController::class, 'updateScores'])->name('portal.exec.admin.scores.update');
     Route::put('/portal/administrasi/item/{item}', [ExecAdministrationController::class, 'updateItem'])->name('portal.exec.admin.item.update');
     Route::post('/portal/administrasi/periode/{period}/dokumen', [ExecAdministrationController::class, 'uploadDocument'])->name('portal.exec.admin.document.upload');
+    Route::post('/portal/administrasi/periode/{period}/dokumen/chunk', [ExecAdministrationController::class, 'uploadDocumentChunk'])->name('portal.exec.admin.document.upload-chunk');
     Route::put('/portal/administrasi/dokumen/{document}/status', [ExecAdministrationController::class, 'updateDocumentStatus'])->name('portal.exec.admin.document.status');
     Route::get('/portal/administrasi/dokumen/{document}/download', [ExecAdministrationController::class, 'downloadDocument'])->name('portal.exec.admin.document.download');
     Route::delete('/portal/administrasi/dokumen/{document}', [ExecAdministrationController::class, 'deleteDocument'])->name('portal.exec.admin.document.delete');

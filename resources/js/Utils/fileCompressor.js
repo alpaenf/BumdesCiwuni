@@ -98,54 +98,19 @@ async function compressImageFile(file, { maxDimension = 1600, minBytesToCompress
     }
 }
 
-async function compressPdfFile(file, { pdfThresholdBytes = 1.5 * 1024 * 1024, onProgress = null } = {}) {
-    if (file.size <= pdfThresholdBytes) {
-        return {
-            file,
-            compressed: false,
-            originalSize: file.size,
-            finalSize: file.size,
-            savedPercent: 0,
-            note: 'Ukuran PDF sudah ringan.',
-        };
-    }
-
-    const [pdfjsLib, workerUrlMod, pdfLibMod] = await Promise.all([
-        import('pdfjs-dist/build/pdf.min.mjs'),
-        import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-        import('pdf-lib'),
-    ]);
-
-    pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrlMod.default;
-    const { PDFDocument } = pdfLibMod;
-
-    const arrayBuffer = await file.arrayBuffer();
-    const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
-    const srcPdf = await loadingTask.promise;
-    const totalPages = srcPdf.numPages;
-
-    // Pilih resolusi & kualitas adaptif agar teks dokumen scan tetap tajam namun ukuran kecil
-    let maxWidth = 1350;
-    let jpegQuality = 0.72;
-    if (totalPages > 15) {
-        maxWidth = 1000;
-        jpegQuality = 0.56;
-    } else if (totalPages > 5) {
-        maxWidth = 1150;
-        jpegQuality = 0.64;
-    }
-
+async function renderPdfWithPreset(srcPdf, totalPages, maxWidth, jpegQuality, onProgress, passLabel) {
+    const { PDFDocument } = await import('pdf-lib');
     const outPdf = await PDFDocument.create();
 
     for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
         if (typeof onProgress === 'function') {
-            onProgress(pageNum, totalPages);
+            onProgress(pageNum, totalPages, passLabel);
         }
 
         const page = await srcPdf.getPage(pageNum);
         const baseViewport = page.getViewport({ scale: 1 });
         const targetScale = Math.min(1.5, maxWidth / Math.max(baseViewport.width, 1));
-        const renderViewport = page.getViewport({ scale: Math.max(0.85, targetScale) });
+        const renderViewport = page.getViewport({ scale: Math.max(0.7, targetScale) });
 
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(renderViewport.width);
@@ -173,21 +138,88 @@ async function compressPdfFile(file, { pdfThresholdBytes = 1.5 * 1024 * 1024, on
         page.cleanup();
     }
 
-    await srcPdf.destroy();
+    return outPdf.save({ useObjectStreams: true });
+}
 
-    const compressedBytes = await outPdf.save({ useObjectStreams: true });
-    if (compressedBytes.byteLength >= file.size) {
+async function compressPdfFile(
+    file,
+    {
+        pdfThresholdBytes = 1.2 * 1024 * 1024,
+        targetMaxBytes = 1.75 * 1024 * 1024,
+        onProgress = null,
+    } = {}
+) {
+    if (file.size <= pdfThresholdBytes) {
         return {
             file,
             compressed: false,
             originalSize: file.size,
             finalSize: file.size,
             savedPercent: 0,
-            note: 'PDF asli sudah cukup efisien.',
+            note: 'Ukuran PDF sudah ringan.',
         };
     }
 
-    const compressedFile = new File([compressedBytes], file.name, {
+    const [pdfjsLib, workerUrlMod] = await Promise.all([
+        import('pdfjs-dist/build/pdf.min.mjs'),
+        import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+    ]);
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrlMod.default;
+
+    const arrayBuffer = await file.arrayBuffer();
+    const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
+    const srcPdf = await loadingTask.promise;
+    const totalPages = srcPdf.numPages;
+
+    // Pass 1: seimbang agar teks dokumen scan tetap tajam namun ukuran kecil
+    let pass1MaxWidth = 1300;
+    let pass1Quality = 0.68;
+    if (totalPages > 15) {
+        pass1MaxWidth = 950;
+        pass1Quality = 0.50;
+    } else if (totalPages > 5) {
+        pass1MaxWidth = 1100;
+        pass1Quality = 0.58;
+    }
+
+    let bestBytes = null;
+
+    try {
+        bestBytes = await renderPdfWithPreset(srcPdf, totalPages, pass1MaxWidth, pass1Quality, onProgress);
+
+        // Pass 2: jika masih di atas target (1.75 MB) atau belum lebih kecil dari asli, kompres lebih agresif
+        if (bestBytes.byteLength > targetMaxBytes || bestBytes.byteLength >= file.size) {
+            const pass2MaxWidth = totalPages > 15 ? 760 : 880;
+            const pass2Quality = totalPages > 15 ? 0.38 : 0.44;
+            const pass2Bytes = await renderPdfWithPreset(
+                srcPdf,
+                totalPages,
+                pass2MaxWidth,
+                pass2Quality,
+                onProgress,
+                'optimasi lanjutan'
+            );
+            if (pass2Bytes.byteLength < bestBytes.byteLength) {
+                bestBytes = pass2Bytes;
+            }
+        }
+    } finally {
+        await srcPdf.destroy();
+    }
+
+    if (!bestBytes || bestBytes.byteLength >= file.size) {
+        return {
+            file,
+            compressed: false,
+            originalSize: file.size,
+            finalSize: file.size,
+            savedPercent: 0,
+            note: 'PDF asli sudah efisien dan akan diunggah bertahap.',
+        };
+    }
+
+    const compressedFile = new File([bestBytes], file.name, {
         type: 'application/pdf',
         lastModified: Date.now(),
     });

@@ -183,9 +183,30 @@ const saveScores = () => {
 
 const fileInputRef = ref(null);
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB
+const CHUNK_THRESHOLD_BYTES = 1.2 * 1024 * 1024; // 1.2 MB (aman di bawah batas default cPanel 2M)
+const CHUNK_SIZE_BYTES = 900 * 1024; // 900 KB per potongan
 const isCompressingDoc = ref(false);
 const compressStatusText = ref('');
 const compressInfo = ref(null);
+const isChunkUploading = ref(false);
+const chunkProgressPercent = ref(0);
+const chunkStatusText = ref('');
+
+const getXsrfToken = () => {
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+};
+
+const createUploadUuid = () => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        const v = c === 'x' ? r : (r & 0x3) | 0x8;
+        return v.toString(16);
+    });
+};
 
 const handleFileChange = async (e) => {
     const selected = e.target.files[0] || null;
@@ -205,8 +226,10 @@ const handleFileChange = async (e) => {
 
     try {
         const result = await compressDocumentFile(selected, {
-            onProgress: (page, total) => {
-                compressStatusText.value = `Mengompres PDF halaman ${page}/${total}...`;
+            onProgress: (page, total, passLabel) => {
+                compressStatusText.value = passLabel
+                    ? `Mengompres PDF (${passLabel}) halaman ${page}/${total}...`
+                    : `Mengompres PDF halaman ${page}/${total}...`;
             },
         });
 
@@ -225,8 +248,81 @@ const handleFileChange = async (e) => {
     }
 };
 
+const submitDocumentInChunks = async (file) => {
+    isChunkUploading.value = true;
+    chunkProgressPercent.value = 0;
+    docForm.clearErrors('file');
+
+    const uploadId = createUploadUuid();
+    const totalChunks = Math.ceil(file.size / CHUNK_SIZE_BYTES);
+    const endpoint = route('portal.exec.admin.document.upload-chunk', props.period.id);
+    const xsrfToken = getXsrfToken();
+
+    try {
+        for (let idx = 0; idx < totalChunks; idx++) {
+            const start = idx * CHUNK_SIZE_BYTES;
+            const end = Math.min(file.size, start + CHUNK_SIZE_BYTES);
+            const blob = file.slice(start, end);
+
+            chunkStatusText.value = `Mengunggah bertahap (${idx + 1}/${totalChunks})...`;
+
+            const fd = new FormData();
+            fd.append('upload_id', uploadId);
+            fd.append('chunk_index', String(idx));
+            fd.append('total_chunks', String(totalChunks));
+            fd.append('original_name', file.name);
+            fd.append('mime_type', file.type || 'application/octet-stream');
+            fd.append('chunk', blob, `${file.name}.part${idx}`);
+
+            if (idx === totalChunks - 1) {
+                fd.append('judul_dokumen', docForm.judul_dokumen);
+                fd.append('kategori', docForm.kategori);
+                if (docForm.admin_item_id) fd.append('admin_item_id', String(docForm.admin_item_id));
+                if (docForm.status_verifikasi) fd.append('status_verifikasi', docForm.status_verifikasi);
+                if (docForm.catatan) fd.append('catatan', docForm.catatan);
+            }
+
+            const resp = await fetch(endpoint, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(xsrfToken ? { 'X-XSRF-TOKEN': xsrfToken } : {}),
+                },
+                body: fd,
+            });
+
+            const payload = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                const firstErr = payload?.errors ? Object.values(payload.errors).flat()[0] : null;
+                throw new Error(firstErr || payload?.message || 'Gagal mengunggah potongan file.');
+            }
+
+            chunkProgressPercent.value = Math.round(((idx + 1) / totalChunks) * 100);
+        }
+
+        docForm.reset('judul_dokumen', 'admin_item_id', 'catatan', 'file');
+        compressInfo.value = null;
+        if (fileInputRef.value) fileInputRef.value.value = '';
+        router.reload({ preserveScroll: true });
+    } catch (err) {
+        docForm.setError('file', err?.message || 'Gagal mengunggah file ke server.');
+    } finally {
+        isChunkUploading.value = false;
+        chunkProgressPercent.value = 0;
+        chunkStatusText.value = '';
+    }
+};
+
 const submitDocument = () => {
-    if (isCompressingDoc.value) return;
+    if (isCompressingDoc.value || isChunkUploading.value) return;
+
+    if (docForm.file && docForm.file.size > CHUNK_THRESHOLD_BYTES) {
+        submitDocumentInChunks(docForm.file);
+        return;
+    }
+
     docForm.post(route('portal.exec.admin.document.upload', props.period.id), {
         forceFormData: true,
         preserveScroll: true,
@@ -648,6 +744,7 @@ const statusBadgeClass = (status) => {
                             </p>
                             <p v-else-if="docForm.file" class="mt-1 text-[11px] text-slate-500">
                                 Terpilih: <strong>{{ docForm.file.name }}</strong> ({{ formatBytes(docForm.file.size) }})
+                                <span v-if="compressInfo?.note" class="block text-slate-400">{{ compressInfo.note }}</span>
                             </p>
                             <p v-if="docForm.errors.file" class="mt-1 text-xs text-rose-700">{{ docForm.errors.file }}</p>
                         </div>
@@ -655,7 +752,16 @@ const statusBadgeClass = (status) => {
                             <label class="mb-1 block text-xs font-semibold text-slate-700">Catatan</label>
                             <textarea v-model="docForm.catatan" rows="2" class="w-full rounded-lg border-slate-300 text-xs"></textarea>
                         </div>
-                        <div v-if="docForm.progress" class="space-y-1">
+                        <div v-if="isChunkUploading" class="space-y-1">
+                            <div class="flex justify-between text-[11px] text-slate-600">
+                                <span>{{ chunkStatusText }}</span>
+                                <span>{{ chunkProgressPercent }}%</span>
+                            </div>
+                            <div class="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                                <div class="h-full bg-blue-700 transition-all" :style="{ width: `${chunkProgressPercent}%` }"></div>
+                            </div>
+                        </div>
+                        <div v-else-if="docForm.progress" class="space-y-1">
                             <div class="flex justify-between text-[11px] text-slate-600">
                                 <span>Mengunggah file...</span>
                                 <span>{{ docForm.progress.percentage }}%</span>
@@ -666,10 +772,10 @@ const statusBadgeClass = (status) => {
                         </div>
                         <button
                             type="submit"
-                            :disabled="docForm.processing || isCompressingDoc"
+                            :disabled="docForm.processing || isCompressingDoc || isChunkUploading"
                             class="w-full cursor-pointer rounded-lg bg-blue-800 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-900 disabled:opacity-60"
                         >
-                            {{ isCompressingDoc ? 'Mengompres file...' : (docForm.processing ? 'Mengunggah...' : 'Unggah ke Penyimpanan Privat') }}
+                            {{ isCompressingDoc ? 'Mengompres file...' : (isChunkUploading ? 'Mengunggah bertahap...' : (docForm.processing ? 'Mengunggah...' : 'Unggah ke Penyimpanan Privat')) }}
                         </button>
                     </form>
                 </div>
