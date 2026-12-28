@@ -1,5 +1,6 @@
 <script setup>
 import PortalLayout from '@/Layouts/PortalLayout.vue';
+import { compressDocumentFile } from '@/Utils/fileCompressor';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -48,6 +49,31 @@ const invForm = useForm({
     keterangan: '',
     bukti_file: null,
 });
+
+const isCompressingBukti = ref(false);
+const buktiCompressNote = ref('');
+
+const handleInvBuktiChange = async (e) => {
+    const selected = e.target.files[0] || null;
+    buktiCompressNote.value = '';
+    if (!selected) {
+        invForm.bukti_file = null;
+        return;
+    }
+    isCompressingBukti.value = true;
+    buktiCompressNote.value = 'Mengompres bukti otomatis...';
+    try {
+        const res = await compressDocumentFile(selected, {
+            onProgress: (p, t) => { buktiCompressNote.value = `Mengompres PDF ${p}/${t}...`; },
+        });
+        invForm.bukti_file = res.file;
+        buktiCompressNote.value = res.compressed
+            ? `Terkompres: ${(res.originalSize / 1048576).toFixed(2)} MB → ${(res.finalSize / 1048576).toFixed(2)} MB (hemat ${res.savedPercent}%)`
+            : '';
+    } finally {
+        isCompressingBukti.value = false;
+    }
+};
 
 const onJenisChange = () => {
     if (invForm.jenis_inventaris !== 'aset_tetap') {
@@ -293,8 +319,9 @@ const jenisTitle = (jenis) => {
                         </select>
                     </div>
                     <div>
-                        <label class="mb-1 block font-semibold text-slate-700">Bukti Nota (PDF/JPG/PNG)</label>
-                        <input type="file" accept=".pdf,.jpg,.jpeg,.png" @change="invForm.bukti_file = $event.target.files[0]" class="w-full text-xs" />
+                        <label class="mb-1 block font-semibold text-slate-700">Bukti Nota (PDF/JPG/PNG — auto-kompres)</label>
+                        <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" :disabled="isCompressingBukti" @change="handleInvBuktiChange" class="w-full text-xs" />
+                        <p v-if="buktiCompressNote" class="mt-1 text-[11px] font-medium text-emerald-700">{{ buktiCompressNote }}</p>
                     </div>
                     <div class="flex flex-col justify-end gap-2">
                         <label v-if="invForm.jenis_inventaris === 'aset_tetap'" class="flex items-center gap-1.5 text-xs text-slate-700">

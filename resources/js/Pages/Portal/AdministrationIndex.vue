@@ -1,5 +1,6 @@
 <script setup>
 import PortalLayout from '@/Layouts/PortalLayout.vue';
+import { compressDocumentFile } from '@/Utils/fileCompressor';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
@@ -180,16 +181,59 @@ const saveScores = () => {
     });
 };
 
-const handleFileChange = (e) => {
-    docForm.file = e.target.files[0] || null;
+const fileInputRef = ref(null);
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB
+const isCompressingDoc = ref(false);
+const compressStatusText = ref('');
+const compressInfo = ref(null);
+
+const handleFileChange = async (e) => {
+    const selected = e.target.files[0] || null;
+    docForm.clearErrors('file');
+    compressInfo.value = null;
+    compressStatusText.value = '';
+
+    if (!selected) {
+        docForm.file = null;
+        return;
+    }
+
+    isCompressingDoc.value = true;
+    compressStatusText.value = selected.type === 'application/pdf' || selected.name.toLowerCase().endsWith('.pdf')
+        ? 'Memeriksa & mengompres PDF otomatis...'
+        : 'Memeriksa & mengompres file otomatis...';
+
+    try {
+        const result = await compressDocumentFile(selected, {
+            onProgress: (page, total) => {
+                compressStatusText.value = `Mengompres PDF halaman ${page}/${total}...`;
+            },
+        });
+
+        if (result.file && result.file.size > MAX_UPLOAD_BYTES) {
+            docForm.file = null;
+            docForm.setError('file', `Ukuran file setelah kompresi (${formatBytes(result.file.size)}) masih melebihi batas maksimum 25 MB.`);
+            if (fileInputRef.value) fileInputRef.value.value = '';
+            return;
+        }
+
+        docForm.file = result.file;
+        compressInfo.value = result;
+    } finally {
+        isCompressingDoc.value = false;
+        compressStatusText.value = '';
+    }
 };
 
 const submitDocument = () => {
+    if (isCompressingDoc.value) return;
     docForm.post(route('portal.exec.admin.document.upload', props.period.id), {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
             docForm.reset('judul_dokumen', 'admin_item_id', 'catatan', 'file');
+            compressInfo.value = null;
+            if (fileInputRef.value) fileInputRef.value.value = '';
         },
     });
 };
@@ -549,7 +593,7 @@ const statusBadgeClass = (status) => {
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-4">
                     <h3 class="text-sm font-bold text-slate-900">Unggah Dokumen Pendukung (Private Storage)</h3>
                     <p class="mt-1 text-xs text-slate-600">
-                        File disimpan di penyimpanan privat terproteksi hak akses (bukan folder publik). Maksimum 10 MB (PDF, JPG, PNG, DOC/X, XLS/X).
+                        File disimpan di penyimpanan privat terproteksi hak akses (bukan folder publik). Gambar &amp; PDF besar otomatis dikompres sebelum diunggah (maks. 25 MB).
                     </p>
 
                     <form @submit.prevent="submitDocument" class="mt-4 space-y-3">
@@ -586,19 +630,46 @@ const statusBadgeClass = (status) => {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-slate-700">File Dokumen</label>
-                            <input type="file" required @change="handleFileChange" class="w-full text-xs text-slate-700" />
+                            <input
+                                ref="fileInputRef"
+                                type="file"
+                                accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
+                                required
+                                :disabled="isCompressingDoc"
+                                @change="handleFileChange"
+                                class="w-full text-xs text-slate-700"
+                            />
+                            <p v-if="isCompressingDoc" class="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-blue-700">
+                                <span class="inline-block h-3 w-3 animate-spin rounded-full border-2 border-blue-700 border-t-transparent"></span>
+                                <span>{{ compressStatusText }}</span>
+                            </p>
+                            <p v-else-if="compressInfo?.compressed" class="mt-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-800">
+                                <strong>Terkompres otomatis:</strong> {{ formatBytes(compressInfo.originalSize) }} → <strong>{{ formatBytes(compressInfo.finalSize) }}</strong> (hemat {{ compressInfo.savedPercent }}%)
+                            </p>
+                            <p v-else-if="docForm.file" class="mt-1 text-[11px] text-slate-500">
+                                Terpilih: <strong>{{ docForm.file.name }}</strong> ({{ formatBytes(docForm.file.size) }})
+                            </p>
                             <p v-if="docForm.errors.file" class="mt-1 text-xs text-rose-700">{{ docForm.errors.file }}</p>
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-slate-700">Catatan</label>
                             <textarea v-model="docForm.catatan" rows="2" class="w-full rounded-lg border-slate-300 text-xs"></textarea>
                         </div>
+                        <div v-if="docForm.progress" class="space-y-1">
+                            <div class="flex justify-between text-[11px] text-slate-600">
+                                <span>Mengunggah file...</span>
+                                <span>{{ docForm.progress.percentage }}%</span>
+                            </div>
+                            <div class="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                                <div class="h-full bg-blue-700 transition-all" :style="{ width: `${docForm.progress.percentage}%` }"></div>
+                            </div>
+                        </div>
                         <button
                             type="submit"
-                            :disabled="docForm.processing"
+                            :disabled="docForm.processing || isCompressingDoc"
                             class="w-full cursor-pointer rounded-lg bg-blue-800 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-900 disabled:opacity-60"
                         >
-                            {{ docForm.processing ? 'Mengunggah...' : 'Unggah ke Penyimpanan Privat' }}
+                            {{ isCompressingDoc ? 'Mengompres file...' : (docForm.processing ? 'Mengunggah...' : 'Unggah ke Penyimpanan Privat') }}
                         </button>
                     </form>
                 </div>

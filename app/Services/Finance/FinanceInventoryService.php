@@ -6,6 +6,7 @@ use App\Models\Finance\AccAccount;
 use App\Models\Finance\AccInventory;
 use App\Models\Finance\AccTransaction;
 use Illuminate\Http\Request;
+use App\Services\DocumentCompressionService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -245,11 +246,11 @@ class FinanceInventoryService
             return [];
         }
 
-        $path = $file->store('finance-inventories/' . now()->format('Y/m'), 'local');
+        $stored = app(DocumentCompressionService::class)->storeCompressed($file, 'finance-inventories/' . now()->format('Y/m'), 'local');
 
         return [
-            'bukti_path' => $path,
-            'bukti_original_name' => $file->getClientOriginalName(),
+            'bukti_path' => $stored['path'],
+            'bukti_original_name' => $stored['original_name'],
         ];
     }
 }

@@ -11,6 +11,7 @@ use App\Models\Finance\AccTransactionLog;
 use App\Support\TransactionNumberGenerator;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use App\Services\DocumentCompressionService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -374,13 +375,13 @@ class AccountingTransactionService
             return [];
         }
 
-        $path = $file->store('bumdes-keuangan', 'local');
+        $stored = app(DocumentCompressionService::class)->storeCompressed($file, 'bumdes-keuangan', 'local');
 
         return [
-            'bukti_path' => $path,
-            'bukti_original_name' => $file->getClientOriginalName(),
-            'bukti_mime' => $file->getClientMimeType() ?: 'application/octet-stream',
-            'bukti_size' => $file->getSize(),
+            'bukti_path' => $stored['path'],
+            'bukti_original_name' => $stored['original_name'],
+            'bukti_mime' => $stored['mime_type'],
+            'bukti_size' => $stored['file_size'],
         ];
     }
 }

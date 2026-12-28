@@ -7,6 +7,7 @@ use App\Models\Executive\BumdesAdminDocument;
 use App\Models\Executive\BumdesAdminItem;
 use App\Models\Executive\BumdesMonitoringFinding;
 use App\Models\Executive\BumdesMonitoringPeriod;
+use App\Services\DocumentCompressionService;
 use App\Services\Executive\AdministrationInstrumentService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -177,28 +178,36 @@ class ExecAdministrationController extends Controller
 
     public function uploadDocument(Request $request, BumdesMonitoringPeriod $period): RedirectResponse
     {
+        $phpMaxUpload = ini_get('upload_max_filesize') ?: '2M';
+        $phpMaxPost = ini_get('post_max_size') ?: '8M';
+
         $validated = $request->validate([
             'judul_dokumen' => ['required', 'string', 'max:255'],
             'kategori' => ['required', Rule::in(['legalitas', 'administrasi_umum', 'keuangan', 'usaha', 'sdm', 'pemeringkatan', 'lainnya'])],
             'admin_item_id' => ['nullable', 'exists:bumdes_admin_items,id'],
             'status_verifikasi' => ['nullable', Rule::in(AdministrationInstrumentService::STATUS_VERIFIKASI)],
             'catatan' => ['nullable', 'string'],
-            'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
+            'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx', 'max:25600'],
+        ], [
+            'file.required' => 'Pilih file dokumen terlebih dahulu.',
+            'file.uploaded' => "File gagal diunggah. Ukuran file kemungkinan melebihi batas PHP server saat ini (upload_max_filesize={$phpMaxUpload}, post_max_size={$phpMaxPost}). Kompres PDF atau naikkan batas di cPanel MultiPHP INI Editor.",
+            'file.max' => 'Ukuran file melebihi batas maksimum 25 MB.',
+            'file.mimes' => 'Format file harus PDF, JPG, PNG, WEBP, DOC/DOCX, atau XLS/XLSX.',
         ]);
 
         $file = $request->file('file');
-        // Simpan HANYA ke private disk (storage/app/private/bumdes-administrasi)
-        $storedPath = $file->store('bumdes-administrasi', 'local');
+        // Simpan HANYA ke private disk (storage/app/private/bumdes-administrasi) + kompresi otomatis
+        $stored = app(DocumentCompressionService::class)->storeCompressed($file, 'bumdes-administrasi', 'local');
 
         BumdesAdminDocument::create([
             'monitoring_period_id' => $period->id,
             'admin_item_id' => $validated['admin_item_id'] ?? null,
             'judul_dokumen' => $validated['judul_dokumen'],
             'kategori' => $validated['kategori'],
-            'file_path' => $storedPath,
-            'original_name' => $file->getClientOriginalName(),
-            'mime_type' => $file->getClientMimeType() ?: 'application/octet-stream',
-            'file_size' => $file->getSize(),
+            'file_path' => $stored['path'],
+            'original_name' => $stored['original_name'],
+            'mime_type' => $stored['mime_type'],
+            'file_size' => $stored['file_size'],
             'status_verifikasi' => $validated['status_verifikasi'] ?? 'Menunggu Verifikasi',
             'catatan' => $validated['catatan'] ?? null,
             'uploaded_by' => Auth::id(),

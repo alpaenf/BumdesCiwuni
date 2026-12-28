@@ -1,5 +1,6 @@
 <script setup>
 import PortalLayout from '@/Layouts/PortalLayout.vue';
+import { compressDocumentFile } from '@/Utils/fileCompressor';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -66,6 +67,31 @@ const trxForm = useForm({
     alasan_koreksi: '',
     bukti_file: null,
 });
+
+const isCompressingBukti = ref(false);
+const buktiCompressNote = ref('');
+
+const handleBuktiFileChange = async (e) => {
+    const selected = e.target.files[0] || null;
+    buktiCompressNote.value = '';
+    if (!selected) {
+        trxForm.bukti_file = null;
+        return;
+    }
+    isCompressingBukti.value = true;
+    buktiCompressNote.value = 'Mengompres bukti otomatis...';
+    try {
+        const res = await compressDocumentFile(selected, {
+            onProgress: (p, t) => { buktiCompressNote.value = `Mengompres PDF ${p}/${t}...`; },
+        });
+        trxForm.bukti_file = res.file;
+        buktiCompressNote.value = res.compressed
+            ? `Terkompres: ${(res.originalSize / 1048576).toFixed(2)} MB → ${(res.finalSize / 1048576).toFixed(2)} MB (hemat ${res.savedPercent}%)`
+            : '';
+    } finally {
+        isCompressingBukti.value = false;
+    }
+};
 
 const selectedCategory = computed(() =>
     props.categories.find((c) => Number(c.id) === Number(trxForm.category_id)) || null
@@ -456,10 +482,12 @@ const isInflow = (jenis) => ['pendapatan', 'modal', 'titipan'].includes(jenis);
                             <label class="mb-1 block text-xs font-semibold text-slate-700">Upload Bukti Transaksi (Nota / Struk Privat, Max 5MB)</label>
                             <input
                                 type="file"
-                                accept=".pdf,.jpg,.jpeg,.png"
-                                @change="trxForm.bukti_file = $event.target.files[0] || null"
+                                accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                :disabled="isCompressingBukti"
+                                @change="handleBuktiFileChange"
                                 class="w-full text-xs text-slate-700"
                             />
+                            <p v-if="buktiCompressNote" class="mt-1 text-[11px] font-medium text-emerald-700">{{ buktiCompressNote }}</p>
                             <p v-if="trxForm.errors.bukti_file" class="mt-1 text-[11px] text-rose-700">{{ trxForm.errors.bukti_file }}</p>
                         </div>
                     </div>

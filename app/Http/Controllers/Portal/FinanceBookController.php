@@ -94,7 +94,7 @@ class FinanceBookController extends Controller
             'metode_pembayaran' => ['required', Rule::in(['tunai', 'transfer'])],
             'status' => ['nullable', Rule::in(['draft', 'tercatat', 'diverifikasi'])],
             'keterangan' => ['nullable', 'string', 'max:2000'],
-            'bukti_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'bukti_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:15360'],
         ]);
 
         if (($validated['status'] ?? null) === 'diverifikasi' && !$this->canAuthorizeFinance()) {
@@ -120,7 +120,7 @@ class FinanceBookController extends Controller
             'status' => ['nullable', Rule::in(['draft', 'tercatat', 'diverifikasi'])],
             'keterangan' => ['nullable', 'string', 'max:2000'],
             'alasan_koreksi' => ['nullable', 'string', 'max:500'],
-            'bukti_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'bukti_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:15360'],
         ]);
 
         if (($transaction->status === 'diverifikasi' || ($validated['status'] ?? null) === 'diverifikasi') && !$this->canAuthorizeFinance()) {
@@ -512,7 +512,7 @@ class FinanceBookController extends Controller
             'account_id' => ['nullable', 'exists:acc_accounts,id'],
             'transaction_id' => ['nullable', 'exists:acc_transactions,id'],
             'keterangan' => ['nullable', 'string'],
-            'bukti_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'bukti_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:15360'],
         ]);
 
         $inv = $this->inventoryService->create($validated, $request->file('bukti_file'), Auth::id());
@@ -539,7 +539,7 @@ class FinanceBookController extends Controller
             'account_id' => ['nullable', 'exists:acc_accounts,id'],
             'transaction_id' => ['nullable', 'exists:acc_transactions,id'],
             'keterangan' => ['nullable', 'string'],
-            'bukti_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'bukti_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:15360'],
         ]);
 
         $this->inventoryService->update($inventory, $validated, $request->file('bukti_file'), Auth::id());

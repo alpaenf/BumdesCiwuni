@@ -3,5 +3,7 @@ deployment:
   tasks:
     - export DEPLOYPATH=../public_html
     - /bin/cp -rf public/* $DEPLOYPATH/
+    - /bin/cp -f public/.user.ini $DEPLOYPATH/.user.ini
+    - /bin/cp -f public/php.ini $DEPLOYPATH/php.ini
     - php artisan migrate --force
     - php artisan optimize:clear
