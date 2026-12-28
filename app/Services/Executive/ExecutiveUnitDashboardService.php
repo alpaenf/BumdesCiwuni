@@ -2,6 +2,7 @@
 
 namespace App\Services\Executive;
 
+use App\Traits\ComputesWifiStatus;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\Schema;
 
 class ExecutiveUnitDashboardService
 {
+    use ComputesWifiStatus;
     public const VALID_SLUGS = [
         'simpan-pinjam',
         'wifi',
@@ -241,47 +243,65 @@ class ExecutiveUnitDashboardService
             }
             foreach ($q->get([
                 'pembayaran_wifi.id',
+                'pembayaran_wifi.no_transaksi',
                 'pembayaran_wifi.tanggal_bayar',
                 'pembayaran_wifi.periode_bulan',
                 'pembayaran_wifi.periode_tahun',
                 'pembayaran_wifi.jumlah_bayar',
+                'pembayaran_wifi.status',
                 'pelanggan_wifi.nama',
-                'pelanggan_wifi.id_pelanggan',
-                'pelanggan_wifi.status',
+                'pelanggan_wifi.no_id_pel',
+                'pelanggan_wifi.paket',
             ]) as $r) {
+                $statusStr = strtoupper((string) ($r->status ?? 'LUNAS'));
+                $subParts = array_filter([$r->no_id_pel ?? null, $r->paket ?? null]);
                 $recent[] = [
                     'id' => 'WF-' . $r->id,
                     'tanggal' => $this->formatDate($r->tanggal_bayar),
                     'subjek' => $r->nama ?? 'Pelanggan WiFi',
-                    'sub_detail' => $r->id_pelanggan ?? '-',
+                    'sub_detail' => !empty($subParts) ? implode(' • ', $subParts) : ($r->no_transaksi ?? '-'),
                     'uraian' => sprintf('Tagihan Periode %02d/%s', (int) ($r->periode_bulan ?? 0), (string) ($r->periode_tahun ?? '-')),
-                    'status' => ucfirst((string) ($r->status ?? 'Lunas')),
-                    'status_tone' => strtolower((string) ($r->status ?? '')) === 'isolir' ? 'rose' : 'emerald',
+                    'status' => ucfirst(strtolower($statusStr)),
+                    'status_tone' => $statusStr === 'ISOLIR' ? 'rose' : 'emerald',
                     'nominal' => (float) ($r->jumlah_bayar ?? 0),
                 ];
             }
         }
 
-        // Distribusi per Provider (mirip Distribusi per Wilayah PAMSIMAS!)
+        // Distribusi per Provider (konsisten dengan ComputesWifiStatus di WifiSummaryService)
         $providerItems = [];
         if (Schema::hasTable('pelanggan_wifi') && Schema::hasTable('provider_wifi')) {
-            $pq = DB::table('pelanggan_wifi')
-                ->leftJoin('provider_wifi', 'pelanggan_wifi.provider_wifi_id', '=', 'provider_wifi.id')
-                ->select(
-                    DB::raw("COALESCE(provider_wifi.nama, 'Tanpa Provider') as nama_provider"),
-                    DB::raw('COUNT(*) as total'),
-                    DB::raw("SUM(CASE WHEN LOWER(pelanggan_wifi.status) = 'aktif' THEN 1 ELSE 0 END) as aktif_cnt"),
-                    DB::raw("SUM(CASE WHEN LOWER(pelanggan_wifi.status) = 'isolir' THEN 1 ELSE 0 END) as isolir_cnt")
-                )
-                ->groupBy('provider_wifi.nama')
-                ->orderByDesc('total');
-            if (Schema::hasColumn('pelanggan_wifi', 'deleted_at')) {
-                $pq->whereNull('pelanggan_wifi.deleted_at');
+            $providersMap = DB::table('provider_wifi')->pluck('nama_provider', 'id');
+            $refDate = $endDate->greaterThan(now()) ? now() : $endDate->copy();
+            $evalPaymentQuery = DB::table('pembayaran_wifi')
+                ->where('periode_bulan', (int) $refDate->month)
+                ->where('periode_tahun', (int) $refDate->year)
+                ->whereIn('status', ['LUNAS', 'AKTIF']);
+            if (Schema::hasColumn('pembayaran_wifi', 'deleted_at')) {
+                $evalPaymentQuery->whereNull('deleted_at');
             }
-            foreach ($pq->get() as $row) {
-                $cnt = (int) $row->total;
+            $evalPayments = $evalPaymentQuery->get()->keyBy('pelanggan_wifi_id');
+
+            $grouped = [];
+            foreach (DB::table('pelanggan_wifi')->get() as $pel) {
+                $pName = $providersMap[$pel->provider_wifi_id ?? 0] ?? 'Tanpa Provider';
+                if (!isset($grouped[$pName])) {
+                    $grouped[$pName] = ['total' => 0, 'aktif' => 0, 'isolir' => 0];
+                }
+                $grouped[$pName]['total']++;
+                $st = $this->computeCurrentStatus($pel, $evalPayments->get($pel->id), $refDate);
+                if ($st === 'ISOLIR') {
+                    $grouped[$pName]['isolir']++;
+                } else {
+                    $grouped[$pName]['aktif']++;
+                }
+            }
+            uasort($grouped, fn ($a, $b) => $b['total'] <=> $a['total']);
+
+            foreach ($grouped as $pName => $counts) {
+                $cnt = $counts['total'];
                 $providerItems[] = [
-                    'label' => $row->nama_provider . " ({$row->aktif_cnt} aktif / {$row->isolir_cnt} isolir)",
+                    'label' => "{$pName} ({$counts['aktif']} aktif / {$counts['isolir']} isolir)",
                     'value' => $cnt,
                     'format' => 'number',
                     'pct' => $totalPelanggan > 0 ? round(($cnt / $totalPelanggan) * 100, 1) : 0,
